@@ -2,7 +2,7 @@
   "expo": {
     "name": "Earworm",
     "slug": "earworm",
-    "version": "1.0.0",
+    "version": "1.2.0",
     "orientation": "portrait",
     "icon": "./assets/images/icon.png",
     "scheme": "earworm",
@@ -18,7 +18,8 @@
       "icon": "./assets/images/icon.png",
       "infoPlist": {
         "ITSAppUsesNonExemptEncryption": false
-      }
+      },
+      "buildNumber": "2"
     },
     "android": {
       "package": "com.earworm.app",
@@ -34,7 +35,8 @@
       ],
       "permissions": [
         "android.permission.MODIFY_AUDIO_SETTINGS"
-      ]
+      ],
+      "versionCode": 2
     },
     "plugins": [
       "expo-router",
