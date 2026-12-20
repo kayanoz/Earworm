@@ -1,14 +1,6 @@
 import { pc, pcName, type PitchClass } from './notes';
 
-export type ChordFamily =
-  | 'major'
-  | 'minor'
-  | 'dominant'
-  | 'diminished'
-  | 'half-diminished'
-  | 'augmented'
-  | 'suspended'
-  | 'power';
+export type ChordFamily = 'major' | 'minor' | 'dominant' | 'diminished' | 'half-diminished' | 'augmented' | 'suspended' | 'power';
 
 export interface ChordQuality {
   id: string;
@@ -94,11 +86,7 @@ function missingPenalty(interval: number, q: ChordQuality): number {
  * @param bass pitch class of the lowest sounding note, or null.
  * @param diatonic optional set of pitch classes in the current key – used as a gentle tie-breaker.
  */
-export function identifyChord(
-  weights: ArrayLike<number>,
-  bass: PitchClass | null,
-  diatonic?: Set<PitchClass>,
-): ChordGuess | null {
+export function identifyChord(weights: ArrayLike<number>, bass: PitchClass | null, diatonic?: Set<PitchClass>): ChordGuess | null {
   let total = 0;
   for (let i = 0; i < 12; i++) total += weights[i];
   if (total <= 0) return null;
@@ -126,7 +114,8 @@ export function identifyChord(
       for (let p = 0; p < 12; p++) if (!inChord[p]) score -= w[p] * 0.85;
       if (bass !== null) {
         if (bass === root) score += 0.14;
-        else if (inChord[bass]) score += 0.02; // inversion
+        else if (inChord[bass])
+          score += 0.02; // inversion
         else score -= 0.05; // slash chord with foreign bass
       }
       score -= qi * 0.0012 + Math.max(0, q.intervals.length - (q.optional?.length ?? 0) - 3) * 0.012;
@@ -175,7 +164,6 @@ export function inversionName(chord: Chord): string | null {
   const iv = pc(chord.bass - chord.root);
   if (iv === 3 || iv === 4) return 'first inversion (3rd in the bass)';
   if (iv === 7 || iv === 6 || iv === 8) return 'second inversion (5th in the bass)';
-  if (iv === 10 || iv === 11 || (iv === 9 && QUALITY_BY_ID[chord.quality]?.id === 'dim7'))
-    return 'third inversion (7th in the bass)';
+  if (iv === 10 || iv === 11 || (iv === 9 && QUALITY_BY_ID[chord.quality]?.id === 'dim7')) return 'third inversion (7th in the bass)';
   return null;
 }

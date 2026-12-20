@@ -14,7 +14,7 @@ import { CONCEPT_BY_ID } from '@/lib/music/concepts';
 import { synth } from '@/services/synth';
 import { useSongs } from '@/store/library';
 
-const LEVEL_TONE = { Beginner: 'success', Intermediate: 'accent', Advanced: 'pink' } as const;
+const LEVEL_TONE = { Beginner: 'success', Intermediate: 'accent', Advanced: 'coral' } as const;
 
 export default function ConceptScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
@@ -133,7 +133,10 @@ export default function ConceptScreen() {
             <SectionHeader title="Hear it in your library" />
             <View style={{ gap: Spacing.sm }}>
               {inSongs.map((s) => (
-                <Card key={s.id} onPress={() => router.push({ pathname: '/song/[id]', params: { id: s.id, concept: concept.id, tab: 'theory' } })} style={styles.rowCenter}>
+                <Card
+                  key={s.id}
+                  onPress={() => router.push({ pathname: '/song/[id]', params: { id: s.id, concept: concept.id, tab: 'theory' } })}
+                  style={styles.rowCenter}>
                   <Icon name="music" size={20} color={c.accentText} />
                   <View style={{ flex: 1 }}>
                     <Text variant="headline">{s.title}</Text>

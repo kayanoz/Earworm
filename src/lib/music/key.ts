@@ -66,9 +66,7 @@ export function scalePitchClasses(key: Key): Set<PitchClass> {
 }
 
 export function relativeKey(key: Key): Key {
-  return key.mode === 'major'
-    ? { tonic: pc(key.tonic + 9), mode: 'minor' }
-    : { tonic: pc(key.tonic + 3), mode: 'major' };
+  return key.mode === 'major' ? { tonic: pc(key.tonic + 9), mode: 'minor' } : { tonic: pc(key.tonic + 3), mode: 'major' };
 }
 
 const NUMERALS = ['I', 'II', 'III', 'IV', 'V', 'VI', 'VII'];
@@ -128,8 +126,10 @@ const NUMERAL_SUFFIX: Record<string, string> = {
 /** Roman-numeral label of a chord in a key, e.g. "ii7", "V7", "♭VII", "viiø7". */
 export function romanNumeral(chord: Chord, key: Key): string {
   const interval = pc(chord.root - key.tonic);
-  const [acc, idx] = DEGREE_MAP[interval];
   const family = chordFamily(chord);
+  let [acc, idx] = DEGREE_MAP[interval];
+  // Chromatic diminished chords lead up a half step, so they're raised degrees: E°7 in E♭ is ♯i°7, not ♭ii°7.
+  if (family === 'diminished' && acc === '♭') [acc, idx] = ['♯', idx - 1];
   const lower = family === 'minor' || family === 'diminished' || family === 'half-diminished';
   const numeral = lower ? NUMERALS[idx].toLowerCase() : NUMERALS[idx];
   const suffix = NUMERAL_SUFFIX[chord.quality] ?? '';

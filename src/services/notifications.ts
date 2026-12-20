@@ -35,14 +35,14 @@ export function ensureChannels(): Promise<void> {
         name: 'Transcriptions',
         description: 'When a song has finished transcribing',
         importance: AndroidImportance.HIGH,
-        lightColor: Brand.violet,
+        lightColor: Brand.teal,
         vibrationPattern: [0, 120, 80, 120],
       }),
       Notifications.setNotificationChannelAsync(CHANNELS.practice, {
         name: 'Practice reminders',
         description: 'Your daily practice nudge',
         importance: AndroidImportance.DEFAULT,
-        lightColor: Brand.pink,
+        lightColor: Brand.coral,
       }),
     ]).then(() => undefined);
   }
@@ -75,7 +75,7 @@ export async function notifyTranscriptionReady(songId: string, title: string, ke
       title: 'Your transcription is ready 🎹',
       body: `“${title}”${keyName ? ` · ${keyName}` : ''} – tap to see the notes and the theory behind them.`,
       data: { url: `/song/${songId}` },
-      color: Brand.violet,
+      color: Brand.teal,
     },
     trigger: Platform.OS === 'android' ? { channelId: CHANNELS.transcriptions } : null,
   });

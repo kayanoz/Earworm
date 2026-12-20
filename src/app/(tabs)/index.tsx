@@ -1,11 +1,12 @@
 import { LinearGradient } from 'expo-linear-gradient';
 import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { FlatList, StyleSheet, TextInput, View } from 'react-native';
+import { Alert, Share, StyleSheet, TextInput, View } from 'react-native';
 import Animated, { FadeInDown, LinearTransition } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { LogoMark } from '@/components/brand/logo';
+import { LinkImportSheet } from '@/components/library/link-import-sheet';
 import { SongRow } from '@/components/library/song-row';
 import { TourTarget, useTour, type TourStep } from '@/components/tour/tour';
 import { Button } from '@/components/ui/button';
@@ -13,11 +14,12 @@ import { Icon } from '@/components/ui/icon';
 import { Sheet, SheetRow } from '@/components/ui/sheet';
 import { Card, Chip, SectionHeader } from '@/components/ui/surface';
 import { showToast } from '@/components/ui/toast';
+import { CollapsingHeader, useLargeTitleStyle, useScrollY } from '@/components/ui/collapsing-header';
 import { Text } from '@/components/ui/text';
 import { Brand, Fonts, MaxContentWidth, Radius, Spacing } from '@/constants/theme';
 import { useColors } from '@/hooks/use-theme';
 import { enqueueTranscription, onJobComplete } from '@/services/jobs';
-import { importDemoSong, pickAndImportSong } from '@/services/import';
+import { importDemoSong, LinkImportError, pickAndImportSong } from '@/services/import';
 import { confirmDelete, exportMidi } from '@/services/song-actions';
 import { getSong, libraryStore, updateSong, useSongs, type Song } from '@/store/library';
 import { useSettings } from '@/store/settings';
@@ -37,7 +39,7 @@ const LIBRARY_TOUR: TourStep[] = [
     target: 'import',
     icon: 'import',
     title: 'Add any song',
-    body: 'Pick an MP3, M4A or WAV from your phone. Earworm transcribes the piano on-device – no upload, no account.',
+    body: 'Choose an audio or video file, paste a link, or tap Share → Earworm in any app. Transcription runs on your phone – no upload, no account.',
   },
   {
     target: 'demo',
@@ -60,11 +62,14 @@ const LIBRARY_TOUR: TourStep[] = [
 export default function LibraryScreen() {
   const c = useColors();
   const insets = useSafeAreaInsets();
+  const { scrollY, onScroll } = useScrollY();
+  const largeTitle = useLargeTitleStyle(scrollY, 110);
   const songs = useSongs();
   const toursSeen = useSettings((s) => s.toursSeen);
   const tour = useTour();
   const [busy, setBusy] = useState<'import' | 'demo' | null>(null);
   const [menuFor, setMenuFor] = useState<Song | null>(null);
+  const [linkOpen, setLinkOpen] = useState(false);
   const [renaming, setRenaming] = useState<Song | null>(null);
   const [renameText, setRenameText] = useState('');
   const [query, setQuery] = useState('');
@@ -77,7 +82,10 @@ export default function LibraryScreen() {
       if (toursSeen.includes('library') || tour.active) return;
       const t = setTimeout(() => {
         const demoPresent = libraryStore.get().songs.some((s) => s.isDemo);
-        tour.start('library', LIBRARY_TOUR.filter((s) => s.target !== 'demo' || !demoPresent));
+        tour.start(
+          'library',
+          LIBRARY_TOUR.filter((s) => s.target !== 'demo' || !demoPresent),
+        );
       }, 700);
       return () => clearTimeout(t);
       // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -86,15 +94,15 @@ export default function LibraryScreen() {
 
   useEffect(() => {
     const unsubscribe = onJobComplete((id, ok) => {
-        const song = getSong(id);
-        if (!song) return;
-        if (ok)
-          showToast(`“${song.title}” is ready`, {
-            tone: 'success',
-            icon: 'checkCircle',
-            action: { label: 'Open', onPress: () => router.push(`/song/${id}`) },
-          });
-        else if (song.error !== 'Cancelled.') showToast(`Couldn’t transcribe “${song.title}”`, { tone: 'error' });
+      const song = getSong(id);
+      if (!song) return;
+      if (ok)
+        showToast(`“${song.title}” is ready`, {
+          tone: 'success',
+          icon: 'checkCircle',
+          action: { label: 'Open', onPress: () => router.push(`/song/${id}`) },
+        });
+      else if (song.error !== 'Cancelled.') showToast(`Couldn’t transcribe “${song.title}”`, { tone: 'error' });
     });
     return () => {
       unsubscribe();
@@ -115,9 +123,12 @@ export default function LibraryScreen() {
     setBusy('import');
     try {
       const id = await pickAndImportSong();
-      if (id) showToast('Transcribing… you can keep using the app.', { icon: 'waveform' });
-    } catch {
-      showToast('That file couldn’t be imported.', { tone: 'error' });
+      if (id)
+        showToast('Transcribing… you can keep using the app.', {
+          icon: 'waveform',
+        });
+    } catch (e) {
+      showToast(e instanceof LinkImportError ? e.message : 'That file couldn’t be imported.', { tone: 'error' });
     } finally {
       setBusy(null);
     }
@@ -129,7 +140,10 @@ export default function LibraryScreen() {
       const id = await importDemoSong();
       const s = getSong(id);
       if (s?.status === 'ready') router.push(`/song/${id}`);
-      else showToast('Transcribing the demo – about 10 seconds.', { icon: 'sparkles' });
+      else
+        showToast('Transcribing the demo – about 10 seconds.', {
+          icon: 'sparkles',
+        });
     } catch {
       showToast('Couldn’t load the demo song.', { tone: 'error' });
     } finally {
@@ -152,15 +166,23 @@ export default function LibraryScreen() {
           <LinearGradient colors={Brand.gradient} style={styles.brandBadge} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }}>
             <LogoMark size={22} />
           </LinearGradient>
-          <Text style={{ fontFamily: Fonts.display, fontSize: 20, color: c.text, letterSpacing: -0.4 }}>Earworm</Text>
+          <Text
+            style={{
+              fontFamily: Fonts.display,
+              fontSize: 20,
+              color: c.text,
+              letterSpacing: -0.4,
+            }}>
+            Earworm
+          </Text>
         </View>
       </View>
-      <View>
+      <Animated.View style={largeTitle}>
         <Text variant="callout" color="textSecondary">
           {greeting()}
         </Text>
         <Text variant="display">What are we learning today?</Text>
-      </View>
+      </Animated.View>
 
       <TourTarget id="import">
         <LinearGradient colors={Brand.gradient} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={styles.hero}>
@@ -173,22 +195,28 @@ export default function LibraryScreen() {
           <Text variant="callout" style={{ color: 'rgba(255,255,255,0.88)' }}>
             Earworm listens on-device and writes out every piano note – then explains the theory behind it.
           </Text>
-          <Button
-            title={busy === 'import' ? 'Importing…' : 'Choose audio file'}
-            icon="import"
-            variant="secondary"
-            loading={busy === 'import'}
-            onPress={onImport}
-            style={{ marginTop: Spacing.sm, alignSelf: 'flex-start' }}
-          />
+          <View style={styles.heroActions}>
+            <Button
+              title={busy === 'import' ? 'Importing…' : 'Choose a file'}
+              icon="import"
+              variant="secondary"
+              loading={busy === 'import'}
+              onPress={onImport}
+              accessibilityLabel="Choose an audio or video file"
+            />
+            <Button title="Paste a link" icon="link" variant="glass" onPress={() => setLinkOpen(true)} />
+          </View>
+          <Text variant="caption" style={{ color: 'rgba(255,255,255,0.78)' }}>
+            MP3, M4A, WAV, FLAC or a video · or Share → Earworm from any app
+          </Text>
         </LinearGradient>
       </TourTarget>
 
       {!hasDemo ? (
         <TourTarget id="demo">
           <Card onPress={onDemo} style={styles.demoCard} accessibilityLabel="Try the demo song">
-            <View style={[styles.demoIcon, { backgroundColor: c.pinkSoft }]}>
-              <Icon name="sparkles" color={c.pink} size={22} />
+            <View style={[styles.demoIcon, { backgroundColor: c.coralSoft }]}>
+              <Icon name="sparkles" color={c.coral} size={22} />
             </View>
             <View style={{ flex: 1 }}>
               <Text variant="headline">Try the demo song</Text>
@@ -196,7 +224,13 @@ export default function LibraryScreen() {
                 “Sunday Glow” – 50 seconds of neo-soul piano, full of moves to learn.
               </Text>
             </View>
-            {busy === 'demo' ? <Text variant="label" color="accentText">Loading…</Text> : <Icon name="chevronRight" color={c.textTertiary} size={20} />}
+            {busy === 'demo' ? (
+              <Text variant="label" color="accentText">
+                Loading…
+              </Text>
+            ) : (
+              <Icon name="chevronRight" color={c.textTertiary} size={20} />
+            )}
           </Card>
         </TourTarget>
       ) : null}
@@ -221,7 +255,7 @@ export default function LibraryScreen() {
           <View style={styles.chips}>
             <Chip label="Recent" selected={sort === 'recent'} onPress={() => setSort('recent')} small />
             <Chip label="A–Z" selected={sort === 'az'} onPress={() => setSort('az')} small />
-            <Chip label="Favourites" icon="heart" selected={sort === 'favorites'} onPress={() => setSort('favorites')} small tone="pink" />
+            <Chip label="Favourites" icon="heart" selected={sort === 'favorites'} onPress={() => setSort('favorites')} small tone="coral" />
           </View>
         </View>
       ) : null}
@@ -249,13 +283,21 @@ export default function LibraryScreen() {
 
   return (
     <View style={{ flex: 1, backgroundColor: c.background }}>
-      <FlatList
+      <Animated.FlatList
+        onScroll={onScroll}
+        scrollEventThrottle={16}
         data={visible}
         keyExtractor={(s) => s.id}
         ListHeaderComponent={header}
         ListHeaderComponentStyle={{ marginBottom: Spacing.md }}
         ListEmptyComponent={empty}
-        contentContainerStyle={[styles.list, { paddingTop: insets.top + Spacing.md, paddingBottom: insets.bottom + 120 }]}
+        contentContainerStyle={[
+          styles.list,
+          {
+            paddingTop: insets.top + Spacing.md,
+            paddingBottom: insets.bottom + 120,
+          },
+        ]}
         ItemSeparatorComponent={() => <View style={{ height: Spacing.sm }} />}
         keyboardShouldPersistTaps="handled"
         renderItem={({ item }) => (
@@ -264,13 +306,12 @@ export default function LibraryScreen() {
           </Animated.View>
         )}
       />
+      <CollapsingHeader title="Library" scrollY={scrollY} collapseAt={110} />
 
       <Sheet visible={!!menuFor} onClose={() => setMenuFor(null)} title={menuFor?.title} subtitle={menuFor?.artist}>
         {menuFor ? (
           <>
-            {menuFor.status === 'ready' ? (
-              <SheetRow icon="play" label="Open" onPress={() => (setMenuFor(null), router.push(`/song/${menuFor.id}`))} />
-            ) : null}
+            {menuFor.status === 'ready' ? <SheetRow icon="play" label="Open" onPress={() => (setMenuFor(null), router.push(`/song/${menuFor.id}`))} /> : null}
             <SheetRow
               icon="heart"
               label={menuFor.favorite ? 'Remove from favourites' : 'Add to favourites'}
@@ -297,12 +338,30 @@ export default function LibraryScreen() {
                   const s = menuFor;
                   setMenuFor(null);
                   const ok = await exportMidi(s).catch(() => false);
-                  if (!ok) showToast('Sharing isn’t available on this device.', { tone: 'error' });
+                  if (!ok)
+                    showToast('Sharing isn’t available on this device.', {
+                      tone: 'error',
+                    });
                 }}
               />
             ) : null}
             {menuFor.status === 'failed' ? (
               <SheetRow icon="refresh" label="Retry transcription" onPress={() => (enqueueTranscription(menuFor.id), setMenuFor(null))} />
+            ) : null}
+            {menuFor.status === 'failed' && menuFor.errorDetail ? (
+              <SheetRow
+                icon="info"
+                label="Error details"
+                detail={menuFor.errorDetail}
+                onPress={() => {
+                  const detail = menuFor.errorDetail ?? '';
+                  setMenuFor(null);
+                  Alert.alert('Error details', detail, [
+                    { text: 'Share', onPress: () => void Share.share({ message: `Earworm error: ${detail}` }) },
+                    { text: 'OK', style: 'cancel' },
+                  ]);
+                }}
+              />
             ) : null}
             <SheetRow
               icon="trash"
@@ -318,6 +377,15 @@ export default function LibraryScreen() {
         ) : null}
       </Sheet>
 
+      <LinkImportSheet
+        visible={linkOpen}
+        onClose={() => setLinkOpen(false)}
+        onImported={() => {
+          setLinkOpen(false);
+          showToast('Downloaded – transcribing now', { icon: 'waveform', tone: 'success' });
+        }}
+      />
+
       <Sheet visible={!!renaming} onClose={() => setRenaming(null)} title="Rename song">
         <View style={{ gap: Spacing.lg, paddingBottom: Spacing.md }}>
           <TextInput
@@ -326,7 +394,15 @@ export default function LibraryScreen() {
             autoFocus
             selectTextOnFocus
             maxLength={80}
-            style={[styles.renameInput, { color: c.text, borderColor: c.border, backgroundColor: c.surfaceAlt, fontFamily: Fonts.medium }]}
+            style={[
+              styles.renameInput,
+              {
+                color: c.text,
+                borderColor: c.border,
+                backgroundColor: c.surfaceAlt,
+                fontFamily: Fonts.medium,
+              },
+            ]}
             placeholder="Song title"
             placeholderTextColor={c.textTertiary}
             returnKeyType="done"
@@ -350,17 +426,71 @@ export default function LibraryScreen() {
 }
 
 const styles = StyleSheet.create({
-  list: { paddingHorizontal: Spacing.lg, width: '100%', maxWidth: MaxContentWidth, alignSelf: 'center' },
-  brandRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  list: {
+    paddingHorizontal: Spacing.lg,
+    width: '100%',
+    maxWidth: MaxContentWidth,
+    alignSelf: 'center',
+  },
+  brandRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+  },
   brand: { flexDirection: 'row', alignItems: 'center', gap: Spacing.sm },
-  brandBadge: { width: 34, height: 34, borderRadius: 10, alignItems: 'center', justifyContent: 'center' },
-  hero: { borderRadius: Radius.xl, padding: Spacing.xl, gap: Spacing.sm, overflow: 'hidden' },
-  heroIcon: { width: 44, height: 44, borderRadius: 22, backgroundColor: 'rgba(255,255,255,0.2)', alignItems: 'center', justifyContent: 'center', marginBottom: 4 },
+  brandBadge: {
+    width: 34,
+    height: 34,
+    borderRadius: 10,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  hero: {
+    borderRadius: Radius.xl,
+    padding: Spacing.xl,
+    gap: Spacing.sm,
+    overflow: 'hidden',
+  },
+  heroIcon: {
+    width: 44,
+    height: 44,
+    borderRadius: 22,
+    backgroundColor: 'rgba(255,255,255,0.2)',
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginBottom: 4,
+  },
   demoCard: { flexDirection: 'row', alignItems: 'center', gap: Spacing.md },
-  demoIcon: { width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center' },
+  demoIcon: {
+    width: 44,
+    height: 44,
+    borderRadius: 22,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
   chips: { flexDirection: 'row', gap: Spacing.sm },
-  search: { flexDirection: 'row', alignItems: 'center', gap: Spacing.sm, borderRadius: Radius.md, borderWidth: StyleSheet.hairlineWidth, paddingHorizontal: Spacing.md, height: 44 },
+  search: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Spacing.sm,
+    borderRadius: Radius.md,
+    borderWidth: StyleSheet.hairlineWidth,
+    paddingHorizontal: Spacing.md,
+    height: 44,
+  },
   searchInput: { flex: 1, fontSize: 15, paddingVertical: 0 },
-  empty: { alignItems: 'center', gap: Spacing.sm, paddingVertical: Spacing.xxxl, paddingHorizontal: Spacing.xl },
-  renameInput: { height: 50, borderWidth: 1, borderRadius: Radius.md, paddingHorizontal: Spacing.lg, fontSize: 16 },
+  empty: {
+    alignItems: 'center',
+    gap: Spacing.sm,
+    paddingVertical: Spacing.xxxl,
+    paddingHorizontal: Spacing.xl,
+  },
+  heroActions: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.sm, marginTop: Spacing.sm },
+  renameInput: {
+    height: 50,
+    borderWidth: 1,
+    borderRadius: Radius.md,
+    paddingHorizontal: Spacing.lg,
+    fontSize: 16,
+  },
 });

@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import { Modal, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { KeyboardAvoidingView, Modal, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Icon, type IconName } from '@/components/ui/icon';
@@ -21,7 +21,8 @@ export function Sheet({ visible, onClose, title, subtitle, children }: Props) {
   const insets = useSafeAreaInsets();
   return (
     <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose} statusBarTranslucent navigationBarTranslucent>
-      <View style={styles.root}>
+      {/* Edge-to-edge modals aren't resized for the keyboard, so lift the sheet above it ourselves. */}
+      <KeyboardAvoidingView behavior="padding" style={styles.root}>
         <Pressable style={[StyleSheet.absoluteFill, { backgroundColor: c.overlay }]} onPress={onClose} accessibilityLabel="Close" />
         <View style={[styles.sheet, { backgroundColor: c.elevated, paddingBottom: insets.bottom + Spacing.lg }]}>
           <View style={[styles.grabber, { backgroundColor: c.border }]} />
@@ -35,11 +36,11 @@ export function Sheet({ visible, onClose, title, subtitle, children }: Props) {
               ) : null}
             </View>
           ) : null}
-          <ScrollView bounces={false} style={{ maxHeight: 520 }} contentContainerStyle={{ paddingHorizontal: Spacing.lg }}>
+          <ScrollView bounces={false} keyboardShouldPersistTaps="handled" style={{ maxHeight: 520 }} contentContainerStyle={{ paddingHorizontal: Spacing.lg }}>
             {children}
           </ScrollView>
         </View>
-      </View>
+      </KeyboardAvoidingView>
     </Modal>
   );
 }

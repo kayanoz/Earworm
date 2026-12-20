@@ -104,6 +104,35 @@ export function degreeLabel(intervalFromRoot: number, quality?: string): string 
   return CHORD_DEGREE_LABELS[i];
 }
 
+const LETTERS = ['C', 'D', 'E', 'F', 'G', 'A', 'B'] as const;
+const LETTER_PC = [0, 2, 4, 5, 7, 9, 11] as const;
+
+/**
+ * Spell a chord tone by letter from its root, the way a musician would: the 3rd of E is G♯ (not A♭),
+ * the 9th of E is F♯ (not G♭) – whatever the key signature. Falls back to plain naming where that
+ * would need a double sharp or flat.
+ */
+export function spellChordTone(root: PitchClass, interval: number, quality: string | undefined, flats: boolean): string {
+  const target = pc(root + interval);
+  const label = degreeLabel(interval, quality);
+  const rootLetter = LETTERS.indexOf(pcName(root, flats)[0] as (typeof LETTERS)[number]);
+  const degree = label === 'R' ? 1 : parseInt(label.replace(/\D/g, ''), 10);
+  if (rootLetter < 0 || !degree) return pcName(target, flats);
+  const letter = (rootLetter + degree - 1) % 7;
+  const diff = pcDistance(LETTER_PC[letter], target);
+  if (Math.abs(diff) > 1) return pcName(target, flats);
+  return `${LETTERS[letter]}${diff === 1 ? '♯' : diff === -1 ? '♭' : ''}`;
+}
+
+/** {@link spellChordTone} plus octave, e.g. G♯3. Handles B♯ / C♭ crossing the octave line. */
+export function spellChordMidi(midi: number, root: PitchClass, quality: string | undefined, flats: boolean): string {
+  const name = spellChordTone(root, midi - root, quality, flats);
+  let octave = octaveOf(midi);
+  if (name.startsWith('B') && pc(midi) === 0) octave -= 1;
+  if (name.startsWith('C') && pc(midi) === 11) octave += 1;
+  return `${name}${octave}`;
+}
+
 export function formatTime(seconds: number): string {
   if (!Number.isFinite(seconds) || seconds < 0) seconds = 0;
   const m = Math.floor(seconds / 60);

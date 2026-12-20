@@ -66,15 +66,35 @@ const KIND_FILTERS: { value: MomentKind | 'all'; label: string }[] = [
 ];
 
 const PLAYER_TOUR: TourStep[] = [
-  { title: 'Your transcription', body: 'Every note the piano plays falls towards the keyboard. Left hand is violet, right hand is pink.', icon: 'piano' },
-  { target: 'chord', title: 'Live chord & numeral', body: 'The chord under the playhead, its Roman numeral and what it’s doing. Tap it to ask “why?”.', icon: 'bulb' },
-  { target: 'roll', title: 'Drag to scrub', body: 'Drag the falling notes up or down to move through the song – great for finding a tricky passage.', icon: 'tap' },
-  { target: 'timeline', title: 'Song map', body: 'Coloured blocks show chord function: green tonic, violet predominant, pink dominant. Dots mark highlights.', icon: 'queue' },
+  { title: 'Your transcription', body: 'Every note the piano plays falls towards the keyboard. Left hand is teal, right hand is orange.', icon: 'piano' },
+  {
+    target: 'chord',
+    title: 'Live chord & numeral',
+    body: 'The chord under the playhead, its Roman numeral and what it’s doing. Tap it to ask “why?”.',
+    icon: 'bulb',
+  },
+  {
+    target: 'roll',
+    title: 'Drag to scrub',
+    body: 'Drag the falling notes up or down to move through the song – great for finding a tricky passage.',
+    icon: 'tap',
+  },
+  {
+    target: 'timeline',
+    title: 'Song map',
+    body: 'Coloured blocks show chord function: teal tonic (home), blue predominant, orange dominant (tension), amber for colour chords. Dots mark highlights.',
+    icon: 'queue',
+  },
   { target: 'speed', title: 'Slow it down', body: 'Practise at 25–125% speed. Pitch stays the same.', icon: 'speed' },
   { target: 'loop', title: 'Loop a passage', body: 'Loop a bar, a phrase or any highlight until it’s under your fingers.', icon: 'loop' },
   { target: 'source', title: 'Choose what you hear', body: 'The original recording, the clean piano transcription, or both mixed.', icon: 'headphones' },
   { target: 'hands', title: 'Hands-separate practice', body: 'Mute one hand and play it yourself while Earworm plays the other.', icon: 'hand' },
-  { target: 'theory-tab', title: 'The theory, explained', body: 'Every progression, chord, voicing and lick we found – with a lesson for each.', icon: 'learn' },
+  {
+    target: 'theory-tab',
+    title: 'The theory, explained',
+    body: 'Every progression, chord, voicing and lick we found – with a lesson for each.',
+    icon: 'learn',
+  },
 ];
 
 export default function SongScreen() {
@@ -302,7 +322,11 @@ function Player({
             {song.title}
           </Text>
           <Text variant="caption" color="textSecondary" numberOfLines={1}>
-            {[analysis ? keyName(analysis.key) : song.keyName, analysis ? `${Math.round(analysis.tempo.bpm)} BPM` : song.bpm ? `${song.bpm} BPM` : null, song.artist]
+            {[
+              analysis ? keyName(analysis.key) : song.keyName,
+              analysis ? `${Math.round(analysis.tempo.bpm)} BPM` : song.bpm ? `${song.bpm} BPM` : null,
+              song.artist,
+            ]
               .filter(Boolean)
               .join('  ·  ')}
           </Text>
@@ -312,17 +336,16 @@ function Player({
       </View>
 
       <View style={styles.tabs}>
-        <SegmentedPill
-          label="View"
-          value={tab}
-          onChange={(v) => (haptic('selection'), setFocusMoment(undefined), setTab(v))}
-          options={[
-            { value: 'play', label: 'Play', icon: 'piano' },
-            { value: 'theory', label: 'Theory', icon: 'bulb' },
-          ]}
-        />
-        <TourTarget id="theory-tab" style={StyleSheet.absoluteFill}>
-          <View pointerEvents="none" style={{ flex: 1 }} />
+        <TourTarget id="theory-tab">
+          <SegmentedPill
+            label="View"
+            value={tab}
+            onChange={(v) => (haptic('selection'), setFocusMoment(undefined), setTab(v))}
+            options={[
+              { value: 'play', label: 'Play', icon: 'piano' },
+              { value: 'theory', label: 'Theory', icon: 'bulb' },
+            ]}
+          />
         </TourTarget>
       </View>
 
@@ -387,10 +410,12 @@ function Player({
                   {formatTime(pb.currentTime)}
                 </Text>
                 <Text variant="caption" color="textTertiary">
-                  {analysis ? (() => {
-                    const { bar, beat } = barBeatAt(analysis.tempo, pb.currentTime);
-                    return `Bar ${bar} · beat ${beat}`;
-                  })() : ' '}
+                  {analysis
+                    ? (() => {
+                        const { bar, beat } = barBeatAt(analysis.tempo, pb.currentTime);
+                        return `Bar ${bar} · beat ${beat}`;
+                      })()
+                    : ' '}
                 </Text>
                 <Text variant="mono" color="textSecondary">
                   {formatTime(pb.duration)}
@@ -486,7 +511,11 @@ function Player({
         </Text>
       </Sheet>
 
-      <Sheet visible={sheet === 'loop'} onClose={() => setSheet(null)} title="Loop" subtitle={analysis ? `Starts at the bar you’re in (bar ${barBeatAt(analysis.tempo, pb.currentTime).bar})` : undefined}>
+      <Sheet
+        visible={sheet === 'loop'}
+        onClose={() => setSheet(null)}
+        title="Loop"
+        subtitle={analysis ? `Starts at the bar you’re in (bar ${barBeatAt(analysis.tempo, pb.currentTime).bar})` : undefined}>
         <SheetRow icon="loop" label="This bar" onPress={() => loopBars(1)} />
         <SheetRow icon="loop" label="2 bars" onPress={() => loopBars(2)} />
         <SheetRow icon="loop" label="4 bars" onPress={() => loopBars(4)} />
@@ -501,8 +530,16 @@ function Player({
         <SheetRow icon="tune" label="Transcription sensitivity" detail={`${Math.round(song.sensitivity * 100)}%`} onPress={() => setSheet('sensitivity')} />
         <SheetRow icon="download" label="Export MIDI" onPress={() => (setSheet(null), void exportMidi(song))} />
         <SheetRow icon="edit" label="Rename" onPress={() => setSheet('rename')} />
-        <SheetRow icon={song.favorite ? 'heart' : 'heart'} label={song.favorite ? 'Remove from favourites' : 'Add to favourites'} onPress={() => (updateSong(songId, { favorite: !song.favorite }), setSheet(null))} />
-        <SheetRow icon="help" label="Replay player tips" onPress={() => (setSheet(null), setTab('play'), setTimeout(() => tour.start('player', PLAYER_TOUR), 350))} />
+        <SheetRow
+          icon={song.favorite ? 'heart' : 'heart'}
+          label={song.favorite ? 'Remove from favourites' : 'Add to favourites'}
+          onPress={() => (updateSong(songId, { favorite: !song.favorite }), setSheet(null))}
+        />
+        <SheetRow
+          icon="help"
+          label="Replay player tips"
+          onPress={() => (setSheet(null), setTab('play'), setTimeout(() => tour.start('player', PLAYER_TOUR), 350))}
+        />
         <SheetRow icon="trash" label="Delete song" destructive onPress={() => (setSheet(null), confirmDelete(song, () => router.back()))} />
       </Sheet>
 
@@ -521,7 +558,13 @@ function Player({
         }}
       />
 
-      <RenameSheet key={sheet === 'rename' ? 'open' : 'closed'} visible={sheet === 'rename'} title={song.title} onClose={() => setSheet(null)} onSave={(t) => (updateSong(songId, { title: t }), setSheet(null))} />
+      <RenameSheet
+        key={sheet === 'rename' ? 'open' : 'closed'}
+        visible={sheet === 'rename'}
+        title={song.title}
+        onClose={() => setSheet(null)}
+        onSave={(t) => (updateSong(songId, { title: t }), setSheet(null))}
+      />
     </View>
   );
 }
@@ -537,7 +580,11 @@ function ChordSheet({ visible, analysis, index, onClose }: { visible: boolean; a
   const seg = analysis?.chords[index];
   const ex = analysis && index >= 0 ? explainChord(analysis, index) : null;
   return (
-    <Sheet visible={visible} onClose={onClose} title={seg ? seg.symbol : 'Chord'} subtitle={seg ? `${seg.roman} · ${FUNCTION_LABEL[seg.fn]} · in ${keyName(seg.key)}` : undefined}>
+    <Sheet
+      visible={visible}
+      onClose={onClose}
+      title={seg ? seg.symbol : 'Chord'}
+      subtitle={seg ? `${seg.roman} · ${FUNCTION_LABEL[seg.fn]} · in ${keyName(seg.key)}` : undefined}>
       {seg && ex ? (
         <View style={{ gap: Spacing.md }}>
           <MiniKeyboard notes={seg.voicing} height={70} useFlats={analysis?.useFlats} />
@@ -672,7 +719,7 @@ function TheoryTab({
             <View style={styles.stats}>
               <StatTile label="Notes" value={String(stats.noteCount)} />
               <StatTile label="Chords" value={String(stats.uniqueChords)} />
-              <StatTile label="Range" value={`${Math.round((stats.highest - stats.lowest) / 12 * 10) / 10} oct`} />
+              <StatTile label="Range" value={`${Math.round(((stats.highest - stats.lowest) / 12) * 10) / 10} oct`} />
             </View>
             {analysis.summary.map((s, i) => (
               <Text key={i} variant="callout" color="textSecondary">

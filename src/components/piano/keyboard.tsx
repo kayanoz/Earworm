@@ -42,7 +42,8 @@ const Key = memo(function Key({
 }) {
   const c = useColors();
   const dark = useIsDark();
-  const color = highlight === 'L' ? c.leftHand : highlight === 'R' ? c.rightHand : highlight === 'example' ? c.accent : highlight === 'muted' ? c.textTertiary : null;
+  const color =
+    highlight === 'L' ? c.leftHand : highlight === 'R' ? c.rightHand : highlight === 'example' ? c.accent : highlight === 'muted' ? c.textTertiary : null;
   const blackH = height * 0.62;
   const style = rect.black
     ? [styles.black, { left: rect.x, width: rect.w, height: blackH, backgroundColor: color ?? c.blackKey }]
@@ -57,15 +58,10 @@ const Key = memo(function Key({
         },
       ];
   return (
-    <Pressable
-      disabled={!onPress}
-      onPressIn={() => onPress?.(rect.midi)}
-      style={style}
-      accessibilityElementsHidden
-      importantForAccessibility="no">
+    <Pressable disabled={!onPress} onPressIn={() => onPress?.(rect.midi)} style={style} accessibilityElementsHidden importantForAccessibility="no">
       {!rect.black && !color && (
         <LinearGradient
-          colors={dark ? ['rgba(0,0,0,0.18)', 'rgba(0,0,0,0)'] : ['rgba(80,60,120,0.10)', 'rgba(255,255,255,0)']}
+          colors={dark ? ['rgba(0,0,0,0.18)', 'rgba(0,0,0,0)'] : ['rgba(20,40,48,0.08)', 'rgba(255,255,255,0)']}
           style={styles.whiteShade}
           pointerEvents="none"
         />
@@ -109,7 +105,8 @@ export function PianoKeyboard({ layout, height, active, labels = 'letters', useF
     );
   };
   return (
-    <View style={[styles.container, { height, backgroundColor: c.blackKey }]}>
+    // Keys are absolutely positioned, so the container needs an explicit width or a centring parent collapses it to 0.
+    <View style={[styles.container, { width: whites.length * layout.whiteWidth, height, backgroundColor: c.blackKey }]}>
       {whites.map(render)}
       {blacks.map(render)}
     </View>

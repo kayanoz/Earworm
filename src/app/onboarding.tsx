@@ -37,7 +37,7 @@ function KeysIllustration() {
           <Text variant="display" style={{ color: c.accentText }}>
             {PROGRESSION[i].name}
           </Text>
-          <Badge label={PROGRESSION[i].numeral} />
+          <Badge label={PROGRESSION[i].numeral} preserveCase />
         </View>
         <MiniKeyboard notes={PROGRESSION[i].notes} height={70} playable={false} minSpan={30} />
       </Card>
@@ -66,7 +66,18 @@ function UploadIllustration() {
           [0.6, 0.1, 0.45, c.leftHand],
           [0.75, 0.3, 0.6, c.rightHand],
         ].map(([x, top, h, color], k) => (
-          <View key={k} style={{ position: 'absolute', left: `${(x as number) * 100}%`, top: `${(top as number) * 100}%`, height: `${(h as number) * 100}%`, width: 18, borderRadius: 6, backgroundColor: color as string }} />
+          <View
+            key={k}
+            style={{
+              position: 'absolute',
+              left: `${(x as number) * 100}%`,
+              top: `${(top as number) * 100}%`,
+              height: `${(h as number) * 100}%`,
+              width: 18,
+              borderRadius: 6,
+              backgroundColor: color as string,
+            }}
+          />
         ))}
       </View>
       <View style={styles.rowCenter}>
@@ -103,10 +114,10 @@ function PracticeIllustration() {
       </View>
       <View style={styles.rowBetween}>
         <View style={styles.rowCenter}>
-          <Icon name="hand" color={c.pink} size={20} />
+          <Icon name="hand" color={c.coral} size={20} />
           <Text variant="headline">Mute right hand</Text>
         </View>
-        <Badge label="Play along" tone="pink" />
+        <Badge label="Play along" tone="coral" />
       </View>
     </Card>
   );
@@ -116,7 +127,7 @@ function TheoryIllustration() {
   const c = useColors();
   return (
     <Card style={{ width: '100%', gap: Spacing.md }}>
-      <Badge label="ii–V–I in C major" />
+      <Badge label="ii–V–I in C major" preserveCase />
       <Text variant="title">Dm9 → G13 → Cmaj9</Text>
       <Text variant="callout" color="textSecondary">
         The 7th of each chord falls a half step to become the 3rd of the next (C → B, F → E). That’s why this progression sounds so inevitable.
@@ -167,7 +178,7 @@ const PAGES = [
   {
     overline: 'Step 1 · Upload',
     title: 'Any song,\nturned into notes',
-    body: 'Pick an MP3, M4A or WAV. An on-device neural network listens and writes out the keys. Piano-forward recordings give the cleanest results.',
+    body: 'Pick an audio or video file, paste a link, or share one from any app. An on-device neural network listens and writes out the keys – piano-forward recordings give the cleanest results.',
     Illustration: UploadIllustration,
   },
   {
@@ -218,12 +229,9 @@ export default function Onboarding() {
 
   return (
     <View style={[styles.root, { backgroundColor: c.background }]}>
-      <LinearGradient
-        colors={dark ? ['#2A1247', '#0C0A12'] : ['#EDE6FD', '#F7F5FB']}
-        style={[StyleSheet.absoluteFill, { height: '60%' }]}
-      />
+      <LinearGradient colors={dark ? ['#0B2A2A', '#0A0D0F'] : ['#D5F2EE', '#F5F7F8']} style={[StyleSheet.absoluteFill, { height: '60%' }]} />
       <View style={[styles.top, { paddingTop: insets.top + Spacing.sm }]}>
-        <Text variant="overline" style={{ color: Brand.violetBright }}>
+        <Text variant="overline" style={{ color: Brand.tealBright }}>
           Earworm
         </Text>
         {!last ? (

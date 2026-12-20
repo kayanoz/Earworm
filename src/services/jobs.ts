@@ -10,6 +10,8 @@ import { audioFileFor, readPosteriorgram, writeNotes, writePosteriorgram } from 
 import { runTranscriptionModel } from '@/services/transcriber';
 import { getSong, updateSong } from '@/store/library';
 import { settingsStore } from '@/store/settings';
+import { yieldToUI } from '@/services/yield-to-ui';
+import { backgroundWork } from '../../modules/earworm-work';
 
 export type JobStage = 'queued' | 'decoding' | 'listening' | 'notes' | 'theory' | 'done' | 'error';
 
@@ -36,8 +38,32 @@ function emit() {
 
 function setJob(songId: string, patch: Partial<Job>) {
   const prev = jobs[songId];
-  jobs = { ...jobs, [songId]: { ...(prev ?? { songId, stage: 'queued', progress: 0, startedAt: Date.now() }), ...patch } };
+  const next = { ...(prev ?? { songId, stage: 'queued' as JobStage, progress: 0, startedAt: Date.now() }), ...patch };
+  jobs = { ...jobs, [songId]: next };
   emit();
+  reportProgress(next);
+}
+
+const STAGE_TEXT: Partial<Record<JobStage, string>> = {
+  decoding: 'Reading the audio…',
+  listening: 'Listening for every note…',
+  notes: 'Writing out the notes…',
+  theory: 'Working out the theory…',
+};
+let lastReported = { songId: '', percent: -1, at: 0 };
+
+/** Mirror progress into the foreground-service notification (throttled – it's a system call). */
+function reportProgress(job: Job) {
+  const text = STAGE_TEXT[job.stage];
+  if (!text || !running) return;
+  const percent = Math.floor(job.progress * 100);
+  const now = Date.now();
+  if (job.songId === lastReported.songId && percent === lastReported.percent) return;
+  if (job.songId === lastReported.songId && now - lastReported.at < 1000 && percent - lastReported.percent < 5) return;
+  lastReported = { songId: job.songId, percent, at: now };
+  const title = getSong(job.songId)?.title ?? 'your song';
+  const waiting = queue.length ? ` · ${queue.length} more queued` : '';
+  backgroundWork.update(`Transcribing “${title}”`, `${text} ${percent}%${waiting}`, percent);
 }
 
 export function useJob(songId: string | undefined): Job | undefined {
@@ -108,10 +134,31 @@ async function pump() {
   } finally {
     deactivateKeepAwake('transcription');
     running = false;
+    lastReported = { songId: '', percent: -1, at: 0 };
+    if (holds === 0) backgroundWork.stop();
   }
 }
 
-const tick = () => new Promise<void>((r) => setTimeout(r, 16));
+const tick = () => yieldToUI(16);
+
+let holds = 0;
+
+/**
+ * Run user-started prep work (e.g. downloading a link) inside the foreground service.
+ * Android only lets an app start a foreground service while it's visible, so the service
+ * must start when the user taps Import – not later, when the download finishes and the
+ * user may already have switched apps. The transcription queue then takes it over.
+ */
+export async function withForegroundWork<T>(title: string, text: string, fn: () => Promise<T>): Promise<T> {
+  holds++;
+  if (!running) backgroundWork.update(title, text, null);
+  try {
+    return await fn();
+  } finally {
+    holds--;
+    if (!running && holds === 0) backgroundWork.stop();
+  }
+}
 
 async function runJob(songId: string) {
   const song = getSong(songId);
@@ -143,6 +190,7 @@ async function runJob(songId: string) {
       difficulty: analysis.stats.difficulty,
       concepts: conceptsOf(analysis),
       error: undefined,
+      errorDetail: undefined,
     });
     settingsStore.set((s) => ({ ...s, transcriptions: s.transcriptions + 1 }));
     setJob(songId, { stage: 'done', progress: 1 });
@@ -151,9 +199,11 @@ async function runJob(songId: string) {
   } catch (e) {
     const message = e instanceof Error ? e.message : String(e);
     const wasCancelled = message === 'cancelled';
+    if (!wasCancelled) console.error('[earworm] transcription failed:', message, e instanceof Error ? e.stack : '');
     updateSong(songId, {
       status: 'failed',
       error: wasCancelled ? 'Cancelled.' : friendlyError(message),
+      errorDetail: wasCancelled ? undefined : message.slice(0, 500),
     });
     setJob(songId, { stage: 'error', progress: 0, error: message });
     completionListeners.forEach((l) => l(songId, false));
@@ -168,7 +218,7 @@ function conceptsOf(analysis: ReturnType<typeof analyzeSong>): string[] {
 }
 
 function friendlyError(message: string): string {
-  if (/decode|format|unsupported/i.test(message)) return 'This audio format couldn’t be decoded. Try an MP3, M4A or WAV file.';
+  if (/decode|format|unsupported/i.test(message)) return 'This audio format couldn’t be decoded. Try an MP3, M4A, WAV or MP4 file.';
   if (/short/i.test(message)) return message;
   return 'Something went wrong while transcribing. Tap to retry.';
 }

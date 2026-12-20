@@ -1,3 +1,4 @@
+import { Asset } from 'expo-asset';
 import { decodeAudioData } from 'react-native-audio-api';
 import { loadTensorflowModel, type TfliteModel } from 'react-native-fast-tflite';
 
@@ -11,14 +12,25 @@ import {
   windowCount,
   type Posteriorgram,
 } from '@/lib/transcription/basic-pitch';
+import { yieldToUI } from '@/services/yield-to-ui';
 
 let modelPromise: Promise<TfliteModel> | null = null;
 
-/** Load (once) the Basic Pitch network bundled with the app. */
+/**
+ * Load (once) the Basic Pitch network bundled with the app.
+ *
+ * fast-tflite's Android loader reads the model with `URL(path).readBytes()`, which only
+ * understands real URLs. In release builds a bundled asset resolves to a bare resource
+ * name, so we let expo-asset materialise it as a `file://` copy first.
+ */
 export function getModel(): Promise<TfliteModel> {
   if (!modelPromise) {
-    // eslint-disable-next-line @typescript-eslint/no-require-imports -- Metro asset reference
-    modelPromise = loadTensorflowModel(require('../../assets/models/basic-pitch.tflite'), []).catch((e) => {
+    modelPromise = (async () => {
+      // eslint-disable-next-line @typescript-eslint/no-require-imports -- Metro asset reference
+      const asset = await Asset.fromModule(require('../../assets/models/basic-pitch.tflite')).downloadAsync();
+      const url = asset.localUri ?? asset.uri;
+      return loadTensorflowModel({ url }, []);
+    })().catch((e) => {
       modelPromise = null;
       throw e;
     });
@@ -39,7 +51,6 @@ export interface ModelResult {
   duration: number;
 }
 
-const yieldToUI = () => new Promise<void>((resolve) => setTimeout(resolve, 0));
 
 /**
  * Decode an audio file and run the Basic Pitch network over it in 2-second

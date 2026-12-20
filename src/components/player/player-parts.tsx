@@ -1,41 +1,30 @@
-import { memo, useState } from "react";
-import { Pressable, StyleSheet, View } from "react-native";
-import { GestureDetector, usePanGesture } from "react-native-gesture-handler";
-import Animated, {
-  FadeIn,
-  FadeOut,
-  useAnimatedStyle,
-  type SharedValue,
-} from "react-native-reanimated";
+import { memo, useState } from 'react';
+import { Pressable, StyleSheet, View } from 'react-native';
+import { GestureDetector, usePanGesture } from 'react-native-gesture-handler';
+import Animated, { FadeIn, FadeOut, useAnimatedStyle, type SharedValue } from 'react-native-reanimated';
 
-import { MiniKeyboard } from "@/components/piano/mini-keyboard";
-import { Button, IconButton } from "@/components/ui/button";
-import { Icon, type IconName } from "@/components/ui/icon";
-import { Badge, Card, Chip } from "@/components/ui/surface";
-import { Text } from "@/components/ui/text";
-import { Fonts, Radius, Spacing, type Palette } from "@/constants/theme";
-import { useColors } from "@/hooks/use-theme";
-import type { ChordSegment, Moment, MomentKind } from "@/lib/music/analysis";
-import { CONCEPT_BY_ID } from "@/lib/music/concepts";
-import type { HarmonicFunction } from "@/lib/music/key";
-import { formatTime } from "@/lib/music/notes";
-import type { LoopRange } from "@/hooks/use-playback";
+import { MiniKeyboard } from '@/components/piano/mini-keyboard';
+import { Button, IconButton } from '@/components/ui/button';
+import { Icon, type IconName } from '@/components/ui/icon';
+import { Badge, Card, Chip } from '@/components/ui/surface';
+import { Text } from '@/components/ui/text';
+import { Fonts, Radius, Spacing, type Palette } from '@/constants/theme';
+import { useColors } from '@/hooks/use-theme';
+import type { ChordSegment, Moment, MomentKind } from '@/lib/music/analysis';
+import { CONCEPT_BY_ID } from '@/lib/music/concepts';
+import type { HarmonicFunction } from '@/lib/music/key';
+import { formatTime } from '@/lib/music/notes';
+import type { LoopRange } from '@/hooks/use-playback';
 
 export function functionColor(fn: HarmonicFunction, c: Palette): string {
-  return fn === "tonic"
-    ? c.success
-    : fn === "predominant"
-      ? c.accent
-      : fn === "dominant"
-        ? c.pink
-        : c.warning;
+  return fn === 'tonic' ? c.accent : fn === 'predominant' ? c.sky : fn === 'dominant' ? c.coral : c.warning;
 }
 
 export const FUNCTION_LABEL: Record<HarmonicFunction, string> = {
-  tonic: "Tonic",
-  predominant: "Predominant",
-  dominant: "Dominant",
-  chromatic: "Colour",
+  tonic: 'Tonic',
+  predominant: 'Predominant',
+  dominant: 'Dominant',
+  chromatic: 'Colour',
 };
 
 export const KIND_META: Record<
@@ -43,37 +32,25 @@ export const KIND_META: Record<
   {
     label: string;
     icon: IconName;
-    tone: "accent" | "pink" | "success" | "warning" | "neutral";
+    tone: 'accent' | 'coral' | 'success' | 'warning' | 'neutral';
   }
 > = {
-  progression: { label: "Progression", icon: "queue", tone: "accent" },
-  chord: { label: "Chord", icon: "piano", tone: "pink" },
-  voicing: { label: "Voicing", icon: "hand", tone: "success" },
-  lick: { label: "Lick", icon: "sparkles", tone: "warning" },
-  technique: { label: "Technique", icon: "tap", tone: "neutral" },
+  progression: { label: 'Progression', icon: 'queue', tone: 'accent' },
+  chord: { label: 'Chord', icon: 'piano', tone: 'coral' },
+  voicing: { label: 'Voicing', icon: 'hand', tone: 'success' },
+  lick: { label: 'Lick', icon: 'sparkles', tone: 'warning' },
+  technique: { label: 'Technique', icon: 'tap', tone: 'neutral' },
 };
 
 /** Big live chord readout at the top of the player. */
-export const NowChord = memo(function NowChord({
-  current,
-  next,
-  onPress,
-}: {
-  current: ChordSegment | null;
-  next: ChordSegment | null;
-  onPress: () => void;
-}) {
+export const NowChord = memo(function NowChord({ current, next, onPress }: { current: ChordSegment | null; next: ChordSegment | null; onPress: () => void }) {
   const c = useColors();
   return (
     <Pressable
       onPress={onPress}
       disabled={!current}
       accessibilityRole="button"
-      accessibilityLabel={
-        current
-          ? `Current chord ${current.symbol}, ${current.roman}. Tap for an explanation.`
-          : "No chord"
-      }
+      accessibilityLabel={current ? `Current chord ${current.symbol}, ${current.roman}. Tap for an explanation.` : 'No chord'}
       style={({ pressed }) => [
         styles.nowChord,
         {
@@ -81,23 +58,15 @@ export const NowChord = memo(function NowChord({
           borderColor: c.border,
           opacity: pressed ? 0.8 : 1,
         },
-      ]}
-    >
+      ]}>
       <View style={{ flex: 1, minWidth: 0 }}>
         <View style={styles.rowCenter}>
-          <Text
-            style={[styles.chordName, { color: c.text }]}
-            numberOfLines={1}
-            adjustsFontSizeToFit
-          >
-            {current?.symbol ?? "—"}
+          <Text style={[styles.chordName, { color: c.text }]} numberOfLines={1} adjustsFontSizeToFit>
+            {current?.symbol ?? '—'}
           </Text>
           {current ? (
             <View style={[styles.numeral, { backgroundColor: c.accentSoft }]}>
-              <Text
-                variant="label"
-                style={{ color: c.accentText, fontFamily: Fonts.bold }}
-              >
+              <Text variant="label" style={{ color: c.accentText, fontFamily: Fonts.bold }}>
                 {current.roman}
               </Text>
             </View>
@@ -106,12 +75,7 @@ export const NowChord = memo(function NowChord({
         <View style={[styles.rowCenter, { marginTop: 2 }]}>
           {current ? (
             <>
-              <View
-                style={[
-                  styles.fnDot,
-                  { backgroundColor: functionColor(current.fn, c) },
-                ]}
-              />
+              <View style={[styles.fnDot, { backgroundColor: functionColor(current.fn, c) }]} />
               <Text variant="caption" color="textSecondary">
                 {FUNCTION_LABEL[current.fn]}
               </Text>
@@ -122,18 +86,9 @@ export const NowChord = memo(function NowChord({
             </Text>
           )}
           {next ? (
-            <Text
-              variant="caption"
-              color="textTertiary"
-              numberOfLines={1}
-              style={{ flexShrink: 1 }}
-            >
-              {"  ·  next "}
-              <Text
-                variant="caption"
-                color="textSecondary"
-                style={{ fontFamily: Fonts.semibold }}
-              >
+            <Text variant="caption" color="textTertiary" numberOfLines={1} style={{ flexShrink: 1 }}>
+              {'  ·  next '}
+              <Text variant="caption" color="textSecondary" style={{ fontFamily: Fonts.semibold }}>
                 {next.symbol}
               </Text>
             </Text>
@@ -153,34 +108,19 @@ export const NowChord = memo(function NowChord({
 });
 
 /** Live "teacher commentary" when the playhead is inside an important moment. */
-export function MomentBanner({
-  moment,
-  onPress,
-}: {
-  moment: Moment | null;
-  onPress: (m: Moment) => void;
-}) {
+export function MomentBanner({ moment, onPress }: { moment: Moment | null; onPress: (m: Moment) => void }) {
   const c = useColors();
   if (!moment) return <View style={styles.bannerPlaceholder} />;
   const meta = KIND_META[moment.kind];
   return (
-    <Animated.View
-      key={moment.id}
-      entering={FadeIn.duration(220)}
-      exiting={FadeOut.duration(150)}
-    >
+    <Animated.View key={moment.id} entering={FadeIn.duration(220)} exiting={FadeOut.duration(150)}>
       <Pressable
         onPress={() => onPress(moment)}
         accessibilityRole="button"
         accessibilityLabel={`${moment.title}. Tap to learn more.`}
-        style={[styles.banner, { backgroundColor: c.accentSoft }]}
-      >
+        style={[styles.banner, { backgroundColor: c.accentSoft }]}>
         <Icon name={meta.icon} size={16} color={c.accentText} />
-        <Text
-          variant="label"
-          numberOfLines={1}
-          style={{ color: c.accentText, flex: 1 }}
-        >
+        <Text variant="label" numberOfLines={1} style={{ color: c.accentText, flex: 1 }}>
           {moment.title}
         </Text>
         <Text variant="caption" color="accentText">
@@ -214,8 +154,7 @@ export function Timeline({
 }) {
   const c = useColors();
   const [width, setWidth] = useState(0);
-  const toTime = (x: number) =>
-    width > 0 ? (Math.max(0, Math.min(width, x)) / width) * duration : 0;
+  const toTime = (x: number) => (width > 0 ? (Math.max(0, Math.min(width, x)) / width) * duration : 0);
   const pan = usePanGesture({
     runOnJS: true,
     minDistance: 0,
@@ -230,43 +169,28 @@ export function Timeline({
   const playhead = useAnimatedStyle(() => ({
     transform: [
       {
-        translateX:
-          duration > 0
-            ? (Math.min(duration, time.value) / duration) * width
-            : 0,
+        translateX: duration > 0 ? (Math.min(duration, time.value) / duration) * width : 0,
       },
     ],
   }));
   const fill = useAnimatedStyle(() => ({
-    width:
-      duration > 0 ? (Math.min(duration, time.value) / duration) * width : 0,
+    width: duration > 0 ? (Math.min(duration, time.value) / duration) * width : 0,
   }));
 
   const important = moments.filter((m) => m.importance >= 0.7);
 
   return (
     <GestureDetector gesture={pan}>
-      <View
-        onLayout={(e) => setWidth(e.nativeEvent.layout.width)}
-        style={styles.timeline}
-        accessibilityRole="adjustable"
-        accessibilityLabel="Song position"
-      >
-        <View
-          pointerEvents="none"
-          style={[styles.track, { backgroundColor: c.surfaceAlt }]}
-        >
+      <View onLayout={(e) => setWidth(e.nativeEvent.layout.width)} style={styles.timeline} accessibilityRole="adjustable" accessibilityLabel="Song position">
+        <View pointerEvents="none" style={[styles.track, { backgroundColor: c.surfaceAlt }]}>
           {width > 0 &&
             chords.map((ch) => (
               <View
                 key={ch.index}
                 style={{
-                  position: "absolute",
+                  position: 'absolute',
                   left: (ch.start / duration) * width,
-                  width: Math.max(
-                    1,
-                    ((ch.end - ch.start) / duration) * width - 1,
-                  ),
+                  width: Math.max(1, ((ch.end - ch.start) / duration) * width - 1),
                   top: 0,
                   bottom: 0,
                   backgroundColor: functionColor(ch.fn, c),
@@ -274,9 +198,7 @@ export function Timeline({
                 }}
               />
             ))}
-          <Animated.View
-            style={[styles.fill, { backgroundColor: c.accent }, fill]}
-          />
+          <Animated.View style={[styles.fill, { backgroundColor: c.accent }, fill]} />
         </View>
         {loop && width > 0 ? (
           <View
@@ -300,18 +222,13 @@ export function Timeline({
                 styles.momentDot,
                 {
                   left: (m.start / duration) * width - 3,
-                  backgroundColor: c.pink,
+                  backgroundColor: c.coral,
                 },
               ]}
             />
           ))}
         <Animated.View pointerEvents="none" style={[styles.playhead, playhead]}>
-          <View
-            style={[
-              styles.knob,
-              { backgroundColor: c.accent, borderColor: c.surface },
-            ]}
-          />
+          <View style={[styles.knob, { backgroundColor: c.accent, borderColor: c.surface }]} />
         </Animated.View>
       </View>
     </GestureDetector>
@@ -336,18 +253,8 @@ export function MomentCard({
   const meta = KIND_META[moment.kind];
   const concept = CONCEPT_BY_ID[moment.conceptId];
   return (
-    <Card
-      style={[
-        { gap: Spacing.sm },
-        highlighted && { borderColor: c.accent, borderWidth: 1.5 },
-      ]}
-    >
-      <Pressable
-        onPress={() => setOpen((o) => !o)}
-        accessibilityRole="button"
-        accessibilityState={{ expanded: open }}
-        style={{ gap: 6 }}
-      >
+    <Card style={[{ gap: Spacing.sm }, highlighted && { borderColor: c.accent, borderWidth: 1.5 }]}>
+      <Pressable onPress={() => setOpen((o) => !o)} accessibilityRole="button" accessibilityState={{ expanded: open }} style={{ gap: 6 }}>
         <View style={styles.rowBetween}>
           <View style={styles.rowCenter}>
             <Badge label={meta.label} tone={meta.tone} />
@@ -355,19 +262,11 @@ export function MomentCard({
               {formatTime(moment.start)}
             </Text>
           </View>
-          <Icon
-            name="chevronDown"
-            size={18}
-            color={c.textTertiary}
-            style={{ transform: [{ rotate: open ? "180deg" : "0deg" }] }}
-          />
+          <Icon name="chevronDown" size={18} color={c.textTertiary} style={{ transform: [{ rotate: open ? '180deg' : '0deg' }] }} />
         </View>
         <Text variant="headline">{moment.title}</Text>
         {moment.chords ? (
-          <Text
-            variant="callout"
-            style={{ color: c.accentText, fontFamily: Fonts.semibold }}
-          >
+          <Text variant="callout" style={{ color: c.accentText, fontFamily: Fonts.semibold }}>
             {moment.chords}
           </Text>
         ) : null}
@@ -376,25 +275,13 @@ export function MomentCard({
             {moment.numerals}
           </Text>
         ) : null}
-        <Text
-          variant="callout"
-          color="textSecondary"
-          numberOfLines={open ? undefined : 2}
-        >
-          {moment.explanation.join(" ")}
+        <Text variant="callout" color="textSecondary" numberOfLines={open ? undefined : 2}>
+          {moment.explanation.join(' ')}
         </Text>
       </Pressable>
       {open ? (
-        <Animated.View
-          entering={FadeIn.duration(180)}
-          style={{ gap: Spacing.md }}
-        >
-          {moment.notes && moment.notes.length ? (
-            <MiniKeyboard
-              notes={Array.from(new Set(moment.notes))}
-              height={60}
-            />
-          ) : null}
+        <Animated.View entering={FadeIn.duration(180)} style={{ gap: Spacing.md }}>
+          {moment.notes && moment.notes.length ? <MiniKeyboard notes={Array.from(new Set(moment.notes))} height={60} /> : null}
           {moment.tip ? (
             <View style={[styles.tip, { backgroundColor: c.warningSoft }]}>
               <Icon name="bulb" size={16} color={c.warning} />
@@ -406,29 +293,9 @@ export function MomentCard({
         </Animated.View>
       ) : null}
       <View style={styles.actions}>
-        <Button
-          title="Play"
-          icon="play"
-          size="sm"
-          variant="secondary"
-          onPress={onPlay}
-        />
-        <Button
-          title="Loop"
-          icon="loop"
-          size="sm"
-          variant="ghost"
-          onPress={onLoop}
-        />
-        {concept ? (
-          <Button
-            title="Lesson"
-            icon="learn"
-            size="sm"
-            variant="ghost"
-            onPress={onLearn}
-          />
-        ) : null}
+        <Button title="Play" icon="play" size="sm" variant="secondary" onPress={onPlay} />
+        <Button title="Loop" icon="loop" size="sm" variant="ghost" onPress={onLoop} />
+        {concept ? <Button title="Lesson" icon="learn" size="sm" variant="ghost" onPress={onLearn} /> : null}
       </View>
     </Card>
   );
@@ -461,11 +328,7 @@ export function SegmentedPill<T extends string>({
 }) {
   const c = useColors();
   return (
-    <View
-      style={[styles.segmented, { backgroundColor: c.surfaceAlt }]}
-      accessibilityRole="radiogroup"
-      accessibilityLabel={label}
-    >
+    <View style={[styles.segmented, { backgroundColor: c.surfaceAlt }]} accessibilityRole="radiogroup" accessibilityLabel={label}>
       {options.map((o) => {
         const selected = o.value === value;
         return (
@@ -475,26 +338,15 @@ export function SegmentedPill<T extends string>({
             accessibilityRole="radio"
             accessibilityState={{ selected }}
             accessibilityLabel={o.label}
-            style={[
-              styles.segment,
-              selected && { backgroundColor: c.surface, shadowColor: c.shadow },
-            ]}
-          >
-            {o.icon ? (
-              <Icon
-                name={o.icon}
-                size={14}
-                color={selected ? c.accentText : c.textSecondary}
-              />
-            ) : null}
+            style={[styles.segment, selected && { backgroundColor: c.surface, shadowColor: c.shadow }]}>
+            {o.icon ? <Icon name={o.icon} size={14} color={selected ? c.accentText : c.textSecondary} /> : null}
             <Text
               variant="caption"
               style={{
                 color: selected ? c.accentText : c.textSecondary,
                 fontFamily: Fonts.semibold,
               }}
-              numberOfLines={1}
-            >
+              numberOfLines={1}>
               {o.label}
             </Text>
           </Pressable>
@@ -504,20 +356,12 @@ export function SegmentedPill<T extends string>({
   );
 }
 
-export function PlayButton({
-  playing,
-  onPress,
-  disabled,
-}: {
-  playing: boolean;
-  onPress: () => void;
-  disabled?: boolean;
-}) {
+export function PlayButton({ playing, onPress, disabled }: { playing: boolean; onPress: () => void; disabled?: boolean }) {
   const c = useColors();
   return (
     <IconButton
-      icon={playing ? "pause" : "play"}
-      label={playing ? "Pause" : "Play"}
+      icon={playing ? 'pause' : 'play'}
+      label={playing ? 'Pause' : 'Play'}
       onPress={onPress}
       tone="accent"
       size={64}
@@ -533,15 +377,7 @@ export function PlayButton({
   );
 }
 
-export function ChordChip({
-  seg,
-  active,
-  onPress,
-}: {
-  seg: ChordSegment;
-  active: boolean;
-  onPress: () => void;
-}) {
+export function ChordChip({ seg, active, onPress }: { seg: ChordSegment; active: boolean; onPress: () => void }) {
   const c = useColors();
   return (
     <Pressable
@@ -554,16 +390,9 @@ export function ChordChip({
           backgroundColor: active ? c.accentSoft : c.surface,
           borderColor: active ? c.accent : c.border,
         },
-      ]}
-    >
-      <View
-        style={[styles.fnBar, { backgroundColor: functionColor(seg.fn, c) }]}
-      />
-      <Text
-        variant="headline"
-        numberOfLines={1}
-        style={{ color: active ? c.accentText : c.text }}
-      >
+      ]}>
+      <View style={[styles.fnBar, { backgroundColor: functionColor(seg.fn, c) }]} />
+      <Text variant="headline" numberOfLines={1} style={{ color: active ? c.accentText : c.text }}>
         {seg.symbol}
       </Text>
       <Text variant="caption" color="textSecondary" numberOfLines={1}>
@@ -576,15 +405,15 @@ export function ChordChip({
 export { Chip };
 
 const styles = StyleSheet.create({
-  rowCenter: { flexDirection: "row", alignItems: "center", gap: 6 },
+  rowCenter: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   rowBetween: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
   },
   nowChord: {
-    flexDirection: "row",
-    alignItems: "center",
+    flexDirection: 'row',
+    alignItems: 'center',
     gap: Spacing.md,
     paddingHorizontal: Spacing.lg,
     paddingVertical: 10,
@@ -605,8 +434,8 @@ const styles = StyleSheet.create({
   },
   fnDot: { width: 8, height: 8, borderRadius: 4 },
   why: {
-    flexDirection: "row",
-    alignItems: "center",
+    flexDirection: 'row',
+    alignItems: 'center',
     gap: 4,
     paddingHorizontal: 10,
     height: 32,
@@ -614,49 +443,49 @@ const styles = StyleSheet.create({
     borderWidth: 1,
   },
   banner: {
-    flexDirection: "row",
-    alignItems: "center",
+    flexDirection: 'row',
+    alignItems: 'center',
     gap: 8,
     paddingHorizontal: Spacing.md,
     height: 34,
     borderRadius: Radius.pill,
   },
   bannerPlaceholder: { height: 34 },
-  timeline: { height: 30, justifyContent: "center" },
-  track: { height: 8, borderRadius: 4, overflow: "hidden" },
-  fill: { position: "absolute", left: 0, top: 0, bottom: 0, opacity: 0.85 },
+  timeline: { height: 30, justifyContent: 'center' },
+  track: { height: 8, borderRadius: 4, overflow: 'hidden' },
+  fill: { position: 'absolute', left: 0, top: 0, bottom: 0, opacity: 0.85 },
   loopBand: {
-    position: "absolute",
+    position: 'absolute',
     top: 6,
     height: 18,
     borderWidth: 1.5,
     borderRadius: 5,
   },
   momentDot: {
-    position: "absolute",
+    position: 'absolute',
     top: 2,
     width: 6,
     height: 6,
     borderRadius: 3,
   },
   playhead: {
-    position: "absolute",
+    position: 'absolute',
     left: -9,
     top: 6,
     width: 18,
     height: 18,
-    alignItems: "center",
-    justifyContent: "center",
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   knob: { width: 18, height: 18, borderRadius: 9, borderWidth: 3 },
   tip: {
-    flexDirection: "row",
+    flexDirection: 'row',
     gap: 8,
     padding: Spacing.md,
     borderRadius: Radius.md,
-    alignItems: "flex-start",
+    alignItems: 'flex-start',
   },
-  actions: { flexDirection: "row", gap: Spacing.sm, flexWrap: "wrap" },
+  actions: { flexDirection: 'row', gap: Spacing.sm, flexWrap: 'wrap' },
   stat: {
     flex: 1,
     minWidth: 90,
@@ -665,14 +494,14 @@ const styles = StyleSheet.create({
     gap: 2,
   },
   segmented: {
-    flexDirection: "row",
+    flexDirection: 'row',
     borderRadius: Radius.pill,
     padding: 3,
     gap: 2,
   },
   segment: {
-    flexDirection: "row",
-    alignItems: "center",
+    flexDirection: 'row',
+    alignItems: 'center',
     gap: 4,
     paddingHorizontal: 10,
     height: 30,
@@ -688,7 +517,7 @@ const styles = StyleSheet.create({
     borderRadius: Radius.md,
     borderWidth: 1,
     gap: 1,
-    overflow: "hidden",
+    overflow: 'hidden',
   },
-  fnBar: { position: "absolute", left: 0, top: 0, bottom: 0, width: 3 },
+  fnBar: { position: 'absolute', left: 0, top: 0, bottom: 0, width: 3 },
 });

@@ -38,7 +38,11 @@ export function createPersistedStore<T extends object>(key: string, initial: T, 
       return () => listeners.delete(listener);
     },
     useSelect<S>(selector: (s: T) => S): S {
-      return useSyncExternalStore(this.subscribe, () => selector(state), () => selector(state));
+      return useSyncExternalStore(
+        this.subscribe,
+        () => selector(state),
+        () => selector(state),
+      );
     },
   };
 }

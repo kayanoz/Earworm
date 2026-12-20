@@ -80,10 +80,7 @@ export const CONCEPTS: Concept[] = [
       'The V chord contains the leading tone (the 7th scale degree), which pulls up a half step to the tonic. Add the 7th of the V chord and you get a tritone (B–F in G7) that resolves inward to C–E.',
       'Pianists colour the V with 9ths, 13ths or altered tones (♭9, ♯9, ♭13) to make the arrival even more satisfying.',
     ],
-    practice: [
-      'Play G7 → C slowly and sing the B → C and F → E resolutions.',
-      'Try G7♭9 → C and G13 → C and notice how each colour changes the emotion.',
-    ],
+    practice: ['Play G7 → C slowly and sing the B → C and F → E resolutions.', 'Try G7♭9 → C and G13 → C and notice how each colour changes the emotion.'],
     example: {
       label: 'V7 → I in C',
       steps: [
@@ -174,10 +171,7 @@ export const CONCEPTS: Concept[] = [
       'G7 and D♭7 share the same tritone (B/C♭ and F). Because that tritone is what drives a dominant’s resolution, D♭7 can replace G7 and still resolve to C – but now the bass slides down a half step (D♭ → C).',
       'The result is the smooth chromatic descent you hear in jazz ballads, neo-soul and gospel: Dm7 → D♭7 → Cmaj7.',
     ],
-    practice: [
-      'Play Dm9 → D♭9 → Cmaj9 with the right hand barely moving.',
-      'Try the “double” version: ii–♭II–I with a ♭II7(♯11) for extra shimmer.',
-    ],
+    practice: ['Play Dm9 → D♭9 → Cmaj9 with the right hand barely moving.', 'Try the “double” version: ii–♭II–I with a ♭II7(♯11) for extra shimmer.'],
     example: {
       label: 'Dm7 → D♭7 → Cmaj7',
       steps: [
@@ -606,11 +600,4 @@ export const CONCEPTS: Concept[] = [
 
 export const CONCEPT_BY_ID: Record<string, Concept> = Object.fromEntries(CONCEPTS.map((c) => [c.id, c]));
 
-export const CONCEPT_CATEGORIES: ConceptCategory[] = [
-  'Foundations',
-  'Progressions',
-  'Chords',
-  'Voicings',
-  'Licks & Runs',
-  'Technique',
-];
+export const CONCEPT_CATEGORIES: ConceptCategory[] = ['Foundations', 'Progressions', 'Chords', 'Voicings', 'Licks & Runs', 'Technique'];

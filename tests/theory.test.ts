@@ -126,3 +126,33 @@ describe('song analysis (Sunday Glow ground truth)', () => {
     assert.ok(['Intermediate', 'Advanced'].includes(a.stats.difficulty), a.stats.difficulty);
   });
 });
+
+it('chord tones are spelled by letter from the root, not by key signature', async () => {
+  const { spellChordTone, spellChordMidi } = await import('../src/lib/music/notes');
+  // E9 inside a flat key: E–G♯–B–D–F♯, not E–A♭–B–D–G♭
+  assert.deepEqual(
+    [0, 4, 7, 10, 2].map((iv) => spellChordTone(4, iv, '9', true)),
+    ['E', 'G♯', 'B', 'D', 'F♯'],
+  );
+  // Fm7 in a sharp key: F–A♭–C–E♭
+  assert.deepEqual(
+    [0, 3, 7, 10].map((iv) => spellChordTone(5, iv, 'm7', false)),
+    ['F', 'A♭', 'C', 'E♭'],
+  );
+  // B♭13: the 13th is G, the 3rd is D
+  assert.equal(spellChordTone(10, 9, '13', true), 'G');
+  // C♯ major's 3rd crosses into the next octave-safe spelling: E♯ stays E♯
+  assert.equal(spellChordTone(1, 4, '', false), 'E♯');
+  // Octave follows the letter: B♯ sounding as C5 is B♯4
+  assert.equal(spellChordMidi(72, 8, '', false), 'B♯4');
+});
+
+it('chromatic diminished chords are numbered as raised degrees', () => {
+  const dim7 = (root: number) => ({ root, bass: root, quality: 'dim7' }) as Parameters<typeof romanNumeral>[0];
+  // E°7 in E♭ major is ♯i°7 (E♮ leads up to F), not ♭ii°7
+  assert.equal(romanNumeral(dim7(4), { tonic: 3, mode: 'major' }), '♯i°7');
+  assert.equal(romanNumeral(dim7(1), { tonic: 0, mode: 'major' }), '♯i°7');
+  assert.equal(romanNumeral(dim7(6), { tonic: 0, mode: 'major' }), '♯iv°7');
+  // Diatonic vii°7 is untouched
+  assert.equal(romanNumeral(dim7(11), { tonic: 0, mode: 'major' }), 'vii°7');
+});

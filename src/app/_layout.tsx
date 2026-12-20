@@ -80,7 +80,7 @@ export default function RootLayout() {
     const base = dark ? DarkTheme : DefaultTheme;
     return {
       ...base,
-      colors: { ...base.colors, primary: c.accent, background: c.background, card: c.surface, text: c.text, border: c.border, notification: c.pink },
+      colors: { ...base.colors, primary: c.accent, background: c.background, card: c.surface, text: c.text, border: c.border, notification: c.coral },
     };
   }, [dark, c]);
 

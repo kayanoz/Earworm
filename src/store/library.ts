@@ -12,6 +12,8 @@ export interface Song {
   audioFile: string | null;
   status: SongStatus;
   error?: string;
+  /** Raw technical error, kept for the “Error details” view and bug reports. */
+  errorDetail?: string;
   noteCount?: number;
   keyName?: string;
   bpm?: number;

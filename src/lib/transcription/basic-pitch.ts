@@ -19,8 +19,7 @@ export const N_PITCHES = 88;
 export const MIDI_OFFSET = 21;
 const MAX_FREQ_IDX = 87;
 const MAGIC_ALIGNMENT_OFFSET = 0.0018;
-const WINDOW_OFFSET =
-  (FFT_HOP / SAMPLE_RATE) * (ANNOT_N_FRAMES - AUDIO_N_SAMPLES / FFT_HOP) + MAGIC_ALIGNMENT_OFFSET;
+const WINDOW_OFFSET = (FFT_HOP / SAMPLE_RATE) * (ANNOT_N_FRAMES - AUDIO_N_SAMPLES / FFT_HOP) + MAGIC_ALIGNMENT_OFFSET;
 
 export interface RawNote {
   startFrame: number;
@@ -119,15 +118,7 @@ export interface NoteCreationOptions {
 
 /** `output_to_notes_polyphonic`, faithfully ported. */
 export function outputToNotes(post: Posteriorgram, options: NoteCreationOptions = {}): RawNote[] {
-  const {
-    onsetThreshold = 0.5,
-    frameThreshold = 0.3,
-    minNoteLength = 11,
-    melodiaTrick = true,
-    energyTolerance = 11,
-    minPitch,
-    maxPitch,
-  } = options;
+  const { onsetThreshold = 0.5, frameThreshold = 0.3, minNoteLength = 11, melodiaTrick = true, energyTolerance = 11, minPitch, maxPitch } = options;
   const P = N_PITCHES;
   const n = post.nFrames;
   if (n < 2) return [];

@@ -13,12 +13,12 @@ import { useJob, type JobStage } from '@/services/jobs';
 import type { Song } from '@/store/library';
 
 const ART = [
-  ['#7C3AED', '#EC4899'],
-  ['#4F46E5', '#A855F7'],
-  ['#9333EA', '#DB2777'],
-  ['#C026D3', '#F472B6'],
-  ['#6D28D9', '#22D3EE'],
-  ['#BE185D', '#8B5CF6'],
+  ['#0F766E', '#14B8A6'],
+  ['#0E7490', '#22D3EE'],
+  ['#0369A1', '#0EA5E9'],
+  ['#115E59', '#34D399'],
+  ['#C2410C', '#FB923C'],
+  ['#155E75', '#2DD4BF'],
 ] as const;
 
 function hash(s: string) {
@@ -76,7 +76,7 @@ export const SongRow = memo(function SongRow({ song, onPress, onMore }: Props) {
           <Text variant="headline" numberOfLines={1} style={{ flexShrink: 1 }}>
             {song.title}
           </Text>
-          {song.favorite ? <Icon name="heart" size={14} color={c.pink} /> : null}
+          {song.favorite ? <Icon name="heart" size={14} color={c.coral} /> : null}
         </View>
         {busy ? (
           <>
@@ -99,7 +99,9 @@ export const SongRow = memo(function SongRow({ song, onPress, onMore }: Props) {
               {meta}
             </Text>
             <View style={styles.badges}>
-              {song.difficulty ? <Badge label={song.difficulty} tone={song.difficulty === 'Beginner' ? 'success' : song.difficulty === 'Intermediate' ? 'accent' : 'pink'} /> : null}
+              {song.difficulty ? (
+                <Badge label={song.difficulty} tone={song.difficulty === 'Beginner' ? 'success' : song.difficulty === 'Intermediate' ? 'accent' : 'coral'} />
+              ) : null}
               {song.isDemo ? <Badge label="Demo" tone="neutral" /> : null}
               {song.lastPosition && song.duration ? (
                 <Text variant="caption" color="textTertiary">

@@ -1,13 +1,4 @@
-import {
-  chordFamily,
-  chordPitchClasses,
-  chordSymbol,
-  identifyChord,
-  inversionName,
-  QUALITY_BY_ID,
-  sameChord,
-  type Chord,
-} from './chords';
+import { chordFamily, chordPitchClasses, chordSymbol, identifyChord, inversionName, QUALITY_BY_ID, sameChord, type Chord } from './chords';
 import { CONCEPT_BY_ID } from './concepts';
 import {
   detectKey,
@@ -21,7 +12,7 @@ import {
   type Key,
   type KeyResult,
 } from './key';
-import { degreeLabel, INTERVAL_NAMES, midiName, pc, pcName, type PitchClass } from './notes';
+import { degreeLabel, INTERVAL_NAMES, midiName, pc, pcName, spellChordMidi, spellChordTone, type PitchClass } from './notes';
 import { barBeatAt, estimateTempo, type TempoResult } from './tempo';
 import type { NoteEvent } from './types';
 
@@ -166,16 +157,7 @@ interface Window {
   weights: number[];
 }
 
-function chordFor(
-  notes: NoteEvent[],
-  a: number,
-  b: number,
-  beat: number,
-  diatonic: Set<PitchClass>,
-  minTotal: number,
-  b0: number,
-  nb: number,
-): Window {
+function chordFor(notes: NoteEvent[], a: number, b: number, beat: number, diatonic: Set<PitchClass>, minTotal: number, b0: number, nb: number): Window {
   const prof = profileWindow(notes, a, b, beat);
   const empty = { start: a, end: b, chord: null, score: 0, b0, nb, weights: prof.weights };
   if (prof.total < minTotal) return empty;
@@ -324,8 +306,13 @@ function commonToneText(a: Chord, b: Chord, flats: boolean): string | null {
 function spellChord(chord: Chord, flats: boolean): string {
   const q = QUALITY_BY_ID[chord.quality];
   const ivs = q?.intervals ?? [0, 4, 7];
-  const sorted = [...ivs].sort((x, y) => (x === 0 ? -1 : y === 0 ? 1 : 0) || x - y);
-  const names = sorted.map((iv) => pcName(chord.root + iv, flats)).join('–');
+  // Stacking order: R–3–5–7, then tensions 9–11–13.
+  const rank = (iv: number) => {
+    const label = degreeLabel(iv, q?.symbol);
+    return label === 'R' ? 1 : parseInt(label.replace(/\D/g, ''), 10) || iv;
+  };
+  const sorted = [...ivs].sort((x, y) => rank(x) - rank(y) || x - y);
+  const names = sorted.map((iv) => spellChordTone(chord.root, iv, q?.symbol, flats)).join('–');
   const degrees = sorted.map((iv) => degreeLabel(iv, q?.symbol)).join('–');
   return `${names} (${degrees})`;
 }
@@ -333,7 +320,7 @@ function spellChord(chord: Chord, flats: boolean): string {
 function describeVoicing(voicing: number[], chord: Chord, flats: boolean): string {
   if (voicing.length === 0) return '';
   const q = QUALITY_BY_ID[chord.quality];
-  const labels = voicing.map((m) => `${midiName(m, flats)} (${degreeLabel(m - chord.root, q?.symbol)})`);
+  const labels = voicing.map((m) => `${spellChordMidi(m, chord.root, q?.symbol, flats)} (${degreeLabel(m - chord.root, q?.symbol)})`);
   return `As played, bottom to top: ${labels.join(' · ')}.`;
 }
 
@@ -618,15 +605,23 @@ function detectProgressions(b: Builder, segs: ChordSegment[], flats: (k: Key) =>
         kind: 'progression',
         start: withMajorFour ? prev.start : a.start,
         end: bb.end,
-        title: minorFour ? `Minor plagal: ${withMajorFour ? `${prev.symbol} → ` : ''}${a.symbol} → ${bb.symbol}` : `Plagal “Amen” cadence: ${a.symbol} → ${bb.symbol}`,
+        title: minorFour
+          ? `Minor plagal: ${withMajorFour ? `${prev.symbol} → ` : ''}${a.symbol} → ${bb.symbol}`
+          : `Plagal “Amen” cadence: ${a.symbol} → ${bb.symbol}`,
         chords: withMajorFour ? arrow([prev, a, bb], 'symbol') : arrow([a, bb], 'symbol'),
         numerals: withMajorFour ? arrow([prev, a, bb], 'roman') : arrow([a, bb], 'roman'),
         explanation: minorFour
           ? [
               `${a.symbol} is borrowed from the parallel minor. Its ♭6 (${pcName(a.key.tonic + 8, fl)}) sinks a half step to ${pcName(a.key.tonic + 7, fl)}, the 5th of ${bb.symbol} – a bittersweet, churchy resolution.`,
-              ...(withMajorFour ? [`Going ${prev.symbol} → ${a.symbol} first lets one note slide down chromatically (${pcName(a.key.tonic + 9, fl)} → ${pcName(a.key.tonic + 8, fl)} → ${pcName(a.key.tonic + 7, fl)}).`] : []),
+              ...(withMajorFour
+                ? [
+                    `Going ${prev.symbol} → ${a.symbol} first lets one note slide down chromatically (${pcName(a.key.tonic + 9, fl)} → ${pcName(a.key.tonic + 8, fl)} → ${pcName(a.key.tonic + 7, fl)}).`,
+                  ]
+                : []),
             ]
-          : [`IV → I resolves without a leading tone, so it feels like settling rather than arriving. The tonic note ${pcName(a.key.tonic, fl)} is held in common between both chords.`],
+          : [
+              `IV → I resolves without a leading tone, so it feels like settling rather than arriving. The tonic note ${pcName(a.key.tonic, fl)} is held in common between both chords.`,
+            ],
         importance: minorFour ? 0.9 : 0.5,
       });
       continue;
@@ -655,7 +650,12 @@ function detectProgressions(b: Builder, segs: ChordSegment[], flats: (k: Key) =>
     }
 
     // Sus resolution
-    if ((a.chord.quality === 'sus4' || a.chord.quality === '7sus4' || a.chord.quality === '9sus4') && bb.chord.root === a.chord.root && !a.chord.quality.includes('sus2') && chordFamily(bb.chord) !== 'suspended') {
+    if (
+      (a.chord.quality === 'sus4' || a.chord.quality === '7sus4' || a.chord.quality === '9sus4') &&
+      bb.chord.root === a.chord.root &&
+      !a.chord.quality.includes('sus2') &&
+      chordFamily(bb.chord) !== 'suspended'
+    ) {
       push(b, {
         conceptId: 'sus-resolution',
         kind: 'chord',
@@ -672,7 +672,12 @@ function detectProgressions(b: Builder, segs: ChordSegment[], flats: (k: Key) =>
     }
 
     // Chromatic mediant
-    if (isMajorish(a.chord) && isMajorish(bb.chord) && [3, 4, 8, 9].includes(pc(bb.chord.root - a.chord.root)) && (!isDiatonic(a.chord, a.key) || !isDiatonic(bb.chord, a.key))) {
+    if (
+      isMajorish(a.chord) &&
+      isMajorish(bb.chord) &&
+      [3, 4, 8, 9].includes(pc(bb.chord.root - a.chord.root)) &&
+      (!isDiatonic(a.chord, a.key) || !isDiatonic(bb.chord, a.key))
+    ) {
       push(b, {
         conceptId: 'chromatic-mediant',
         kind: 'chord',
@@ -822,7 +827,10 @@ function detectSequences(b: Builder, segs: ChordSegment[]): void {
   let turnCount = 0;
   let firstTurn = -1;
   for (i = 0; i + 3 < segs.length; i++) {
-    const sig = segs.slice(i, i + 4).map(shape).join(',');
+    const sig = segs
+      .slice(i, i + 4)
+      .map(shape)
+      .join(',');
     if (segs[i].key.mode === 'major' && axisRotations.includes(sig)) {
       axisCount++;
       if (firstAxis < 0) firstAxis = i;
@@ -925,8 +933,14 @@ function detectVoicings(b: Builder, segs: ChordSegment[], notes: NoteEvent[]): v
     if (s.end - s.start < 0.4) continue;
     const fl = keyUsesFlats(s.key);
     const struck = notes.filter((n) => n.start >= s.start - 0.06 && n.start <= s.start + 0.12);
-    const lh = struck.filter((n) => n.hand === 'L').map((n) => n.pitch).sort((x, y) => x - y);
-    const rh = struck.filter((n) => n.hand === 'R').map((n) => n.pitch).sort((x, y) => x - y);
+    const lh = struck
+      .filter((n) => n.hand === 'L')
+      .map((n) => n.pitch)
+      .sort((x, y) => x - y);
+    const rh = struck
+      .filter((n) => n.hand === 'R')
+      .map((n) => n.pitch)
+      .sort((x, y) => x - y);
     const all = [...lh, ...rh];
     const q = QUALITY_BY_ID[s.chord.quality];
     if (!q) continue;
@@ -934,13 +948,29 @@ function detectVoicings(b: Builder, segs: ChordSegment[], notes: NoteEvent[]): v
 
     // Octave bass
     if (lh.length >= 2 && lh[1] - lh[0] === 12 && found['octave-bass'] === undefined) {
-      add('octave-bass', s, `Octave bass under ${s.symbol}`, [`The left hand doubles ${pcName(lh[0], fl)} in octaves (${midiName(lh[0], fl)} + ${midiName(lh[1], fl)}) for weight and drive.`], lh, 0.4);
+      add(
+        'octave-bass',
+        s,
+        `Octave bass under ${s.symbol}`,
+        [`The left hand doubles ${pcName(lh[0], fl)} in octaves (${midiName(lh[0], fl)} + ${midiName(lh[1], fl)}) for weight and drive.`],
+        lh,
+        0.4,
+      );
     }
     // Shell voicing (LH root + 3rd/7th)
     if (lh.length >= 2 && lh.length <= 3 && rel(lh[0]) === 0 && (q.intervals.includes(10) || q.intervals.includes(11))) {
       const upper = lh.slice(1).map(rel);
       if (upper.every((u) => [3, 4, 10, 11].includes(u))) {
-        add('shell-voicing', s, `Shell voicing on ${s.symbol}`, [`Left hand: ${lh.map((m) => `${midiName(m, fl)} (${degreeLabel(rel(m), q.symbol)})`).join(' + ')}. Just the root and guide tones – the right hand is free for melody and colour.`], lh, 0.6);
+        add(
+          'shell-voicing',
+          s,
+          `Shell voicing on ${s.symbol}`,
+          [
+            `Left hand: ${lh.map((m) => `${spellChordMidi(m, s.chord.root, q.symbol, fl)} (${degreeLabel(rel(m), q.symbol)})`).join(' + ')}. Just the root and guide tones – the right hand is free for melody and colour.`,
+          ],
+          lh,
+          0.6,
+        );
       }
     }
     // Rootless voicing (≥ 3 notes struck together, no root, contains 3rd & 7th)
@@ -951,20 +981,43 @@ function detectVoicings(b: Builder, segs: ChordSegment[], notes: NoteEvent[]): v
       const has3 = rels.includes(3) || rels.includes(4);
       const has7 = rels.includes(10) || rels.includes(11);
       if (!hasRoot && has3 && has7) {
-        add('rootless-voicing', s, `Rootless voicing on ${s.symbol}`, [`${handVoicing.map((m) => `${midiName(m, fl)} (${degreeLabel(rel(m), q.symbol)})`).join(' · ')} – no root in the hand. The bass covers it, leaving room for the 9th/13th colours.`], handVoicing, 0.8);
+        add(
+          'rootless-voicing',
+          s,
+          `Rootless voicing on ${s.symbol}`,
+          [
+            `${handVoicing.map((m) => `${spellChordMidi(m, s.chord.root, q.symbol, fl)} (${degreeLabel(rel(m), q.symbol)})`).join(' · ')} – no root in the hand. The bass covers it, leaving room for the 9th/13th colours.`,
+          ],
+          handVoicing,
+          0.8,
+        );
       }
       // Quartal (consecutive perfect 4ths)
       let fourths = 0;
       for (let k = 1; k < handVoicing.length; k++) if (handVoicing[k] - handVoicing[k - 1] === 5) fourths++;
       if (fourths >= 2) {
-        add('quartal-voicing', s, `Quartal voicing on ${s.symbol}`, [`Stacked 4ths: ${handVoicing.map((m) => midiName(m, fl)).join(' – ')}. Open and modern, without a strong major/minor colour.`], handVoicing, 0.85);
+        add(
+          'quartal-voicing',
+          s,
+          `Quartal voicing on ${s.symbol}`,
+          [`Stacked 4ths: ${handVoicing.map((m) => midiName(m, fl)).join(' – ')}. Open and modern, without a strong major/minor colour.`],
+          handVoicing,
+          0.85,
+        );
       }
       // Cluster (a 2nd inside a voicing spanning ≤ a 5th)
       const span = handVoicing[handVoicing.length - 1] - handVoicing[0];
       let seconds = 0;
       for (let k = 1; k < handVoicing.length; k++) if (handVoicing[k] - handVoicing[k - 1] <= 2) seconds++;
       if (seconds >= 1 && span <= 7 && handVoicing.length >= 3) {
-        add('cluster-voicing', s, `Cluster crunch on ${s.symbol}`, [`${handVoicing.map((m) => midiName(m, fl)).join(' · ')} – notes a 2nd apart rub against each other for a shimmering, “expensive” colour.`], handVoicing, 0.65);
+        add(
+          'cluster-voicing',
+          s,
+          `Cluster crunch on ${s.symbol}`,
+          [`${handVoicing.map((m) => midiName(m, fl)).join(' · ')} – notes a 2nd apart rub against each other for a shimmering, “expensive” colour.`],
+          handVoicing,
+          0.65,
+        );
       }
     }
     // Upper-structure triad over a dominant
@@ -975,7 +1028,14 @@ function detectVoicings(b: Builder, segs: ChordSegment[], notes: NoteEvent[]): v
           const set = new Set(rhPcs.map((p) => pc(p - r)));
           if (set.has(0) && set.has(4) && set.has(7) && r !== s.chord.root) {
             const tens = rhPcs.map((p) => degreeLabel(p - s.chord.root, q.symbol)).join('-');
-            add('upper-structure', s, `Upper-structure triad: ${pcName(r, fl)}/${s.symbol}`, [`The right hand plays a plain ${pcName(r, fl)} major triad, but over ${s.symbol} it becomes the tensions ${tens}. Simple shape, complex sound.`], all, 0.9);
+            add(
+              'upper-structure',
+              s,
+              `Upper-structure triad: ${pcName(r, fl)}/${s.symbol}`,
+              [`The right hand plays a plain ${pcName(r, fl)} major triad, but over ${s.symbol} it becomes the tensions ${tens}. Simple shape, complex sound.`],
+              all,
+              0.9,
+            );
             break;
           }
         }
@@ -983,7 +1043,16 @@ function detectVoicings(b: Builder, segs: ChordSegment[], notes: NoteEvent[]): v
     }
     // Inversions (only highlight when diatonic so it’s a bass-line choice)
     if (s.chord.bass !== s.chord.root && inversionName(s.chord) && (found['inversions'] ?? 0) < 1) {
-      add('inversions', s, `Inversion: ${s.symbol}`, [`${s.symbol} puts the ${degreeLabel(pc(s.chord.bass - s.chord.root), q.symbol)} in the bass (${inversionName(s.chord)}). That keeps the bass line moving by step instead of leaping between roots.`], all, 0.5);
+      add(
+        'inversions',
+        s,
+        `Inversion: ${s.symbol}`,
+        [
+          `${s.symbol} puts the ${degreeLabel(pc(s.chord.bass - s.chord.root), q.symbol)} in the bass (${inversionName(s.chord)}). That keeps the bass line moving by step instead of leaping between roots.`,
+        ],
+        all,
+        0.5,
+      );
     }
   }
 }
@@ -1063,7 +1132,10 @@ function detectLicks(b: Builder, notes: NoteEvent[], segs: ChordSegment[], key: 
       notes: pitches,
       importance: Math.min(1, 0.45 + run.length * 0.03 + Math.min(0.2, speed / 60)),
     };
-    const spelled = pitches.slice(0, 12).map((p) => pcName(p, fl)).join(' ');
+    const spelled = pitches
+      .slice(0, 12)
+      .map((p) => pcName(p, fl))
+      .join(' ');
     const speedText = `${run.length} notes in ${dur.toFixed(1)} s (≈ ${Math.round(speed)} notes/sec)`;
 
     if (maxChrom >= 3) {
@@ -1071,12 +1143,19 @@ function detectLicks(b: Builder, notes: NoteEvent[], segs: ChordSegment[], key: 
         ...base,
         conceptId: 'chromatic-run',
         title: `Chromatic ${dir} run`,
-        explanation: [`${speedText}: ${spelled}${pitches.length > 12 ? ' …' : ''}.`, `At least ${maxChrom + 1} consecutive half steps – chromatic passing tones racing toward a target note${seg ? ` over ${seg.symbol}` : ''}.`],
+        explanation: [
+          `${speedText}: ${spelled}${pitches.length > 12 ? ' …' : ''}.`,
+          `At least ${maxChrom + 1} consecutive half steps – chromatic passing tones racing toward a target note${seg ? ` over ${seg.symbol}` : ''}.`,
+        ],
         tip: 'Use 1-3 fingering for black/white pairs and 1-2 for E–F and B–C.',
       });
       continue;
     }
-    const roots = [localKey.mode === 'major' ? localKey.tonic : pc(localKey.tonic + 3), ...(seg ? [seg.chord.root] : []), ...Array.from({ length: 12 }, (_, k) => k)];
+    const roots = [
+      localKey.mode === 'major' ? localKey.tonic : pc(localKey.tonic + 3),
+      ...(seg ? [seg.chord.root] : []),
+      ...Array.from({ length: 12 }, (_, k) => k),
+    ];
     let matched = false;
     if (pcs.size >= 4) {
       for (const r of roots) {
@@ -1123,7 +1202,10 @@ function detectLicks(b: Builder, notes: NoteEvent[], segs: ChordSegment[], key: 
           ...base,
           conceptId: 'arpeggio-run',
           title: `${seg.symbol} arpeggio`,
-          explanation: [`${speedText}: ${spelled}.`, `Every note is a chord tone of ${seg.symbol} (${spellChord(seg.chord, fl)}), spread across the keyboard to outline the harmony.`],
+          explanation: [
+            `${speedText}: ${spelled}.`,
+            `Every note is a chord tone of ${seg.symbol} (${spellChord(seg.chord, fl)}), spread across the keyboard to outline the harmony.`,
+          ],
         });
         continue;
       }
@@ -1134,7 +1216,10 @@ function detectLicks(b: Builder, notes: NoteEvent[], segs: ChordSegment[], key: 
         ...base,
         conceptId: 'scale-run',
         title: `${dir[0].toUpperCase()}${dir.slice(1)} ${keyName(localKey)} scale run`,
-        explanation: [`${speedText}: ${spelled}${pitches.length > 12 ? ' …' : ''}.`, `A diatonic run in ${keyName(localKey)}, connecting two phrases. Aim for the chord tone it lands on – the notes in between are decoration.`],
+        explanation: [
+          `${speedText}: ${spelled}${pitches.length > 12 ? ' …' : ''}.`,
+          `A diatonic run in ${keyName(localKey)}, connecting two phrases. Aim for the chord tone it lands on – the notes in between are decoration.`,
+        ],
       });
     }
   }
@@ -1244,7 +1329,10 @@ function detectModulations(b: Builder, regions: KeyRegion[], globalKey: Key): vo
       start: r.start,
       end: Math.min(r.end, r.start + 8),
       title: `Key change: ${keyName(prev.key)} → ${keyName(r.key)}`,
-      explanation: [`The music moves ${description}.`, r.key.tonic === globalKey.tonic && r.key.mode === globalKey.mode ? 'It returns to the home key here.' : ''].filter(Boolean),
+      explanation: [
+        `The music moves ${description}.`,
+        r.key.tonic === globalKey.tonic && r.key.mode === globalKey.mode ? 'It returns to the home key here.' : '',
+      ].filter(Boolean),
       importance: 0.9,
     });
   }
@@ -1273,7 +1361,11 @@ function refineKeyWithChords(key: KeyResult, segs: ChordSegment[]): KeyResult {
   const current = weightFor(key);
   const alt = weightFor(relative);
   if (alt > current * 1.6 + 2) {
-    return { ...relative, confidence: key.confidence * 0.95, alternatives: [{ tonic: key.tonic, mode: key.mode, confidence: key.confidence }, ...key.alternatives] };
+    return {
+      ...relative,
+      confidence: key.confidence * 0.95,
+      alternatives: [{ tonic: key.tonic, mode: key.mode, confidence: key.confidence }, ...key.alternatives],
+    };
   }
   return key;
 }
@@ -1312,7 +1404,8 @@ function keyRegionsFor(notes: NoteEvent[], tempo: TempoResult, duration: number,
   }
   // Relative-key wobbles are usually analysis noise – fold them into the global key.
   const cleaned = regions.map((r) => {
-    const rel = (r.key.mode !== globalKey.mode && pc(r.key.tonic - globalKey.tonic) === (globalKey.mode === 'major' ? 9 : 3)) || (r.key.tonic === globalKey.tonic);
+    const rel =
+      (r.key.mode !== globalKey.mode && pc(r.key.tonic - globalKey.tonic) === (globalKey.mode === 'major' ? 9 : 3)) || r.key.tonic === globalKey.tonic;
     return rel ? { ...r, key: globalKey } : r;
   });
   const merged: KeyRegion[] = [];
@@ -1326,7 +1419,18 @@ function keyRegionsFor(notes: NoteEvent[], tempo: TempoResult, duration: number,
 
 function computeStats(notes: NoteEvent[], duration: number, chords: ChordSegment[]): SongStats {
   if (notes.length === 0) {
-    return { noteCount: 0, duration, lowest: 60, highest: 72, notesPerSecond: 0, polyphony: 0, uniqueChords: 0, difficulty: 'Beginner', difficultyScore: 0, leftHandShare: 0 };
+    return {
+      noteCount: 0,
+      duration,
+      lowest: 60,
+      highest: 72,
+      notesPerSecond: 0,
+      polyphony: 0,
+      uniqueChords: 0,
+      difficulty: 'Beginner',
+      difficultyScore: 0,
+      leftHandShare: 0,
+    };
   }
   let lo = 127;
   let hi = 0;
@@ -1380,8 +1484,11 @@ function summarize(analysis: Omit<SongAnalysis, 'summary'>): string[] {
   if (ids.has('grace-notes')) highlights.push('gospel-style grace notes');
   if (ids.has('pentatonic-lick') || ids.has('blues-lick')) highlights.push('pentatonic/blues licks');
   if (ids.has('rootless-voicing') || ids.has('upper-structure')) highlights.push('advanced voicings');
-  if (highlights.length) out.push(`Listen for ${highlights.slice(0, -1).join(', ')}${highlights.length > 1 ? ' and ' : ''}${highlights[highlights.length - 1]}.`);
-  out.push(`Difficulty: ${stats.difficulty} – about ${stats.notesPerSecond.toFixed(1)} notes per second with ${stats.polyphony.toFixed(1)} notes sounding on average.`);
+  if (highlights.length)
+    out.push(`Listen for ${highlights.slice(0, -1).join(', ')}${highlights.length > 1 ? ' and ' : ''}${highlights[highlights.length - 1]}.`);
+  out.push(
+    `Difficulty: ${stats.difficulty} – about ${stats.notesPerSecond.toFixed(1)} notes per second with ${stats.polyphony.toFixed(1)} notes sounding on average.`,
+  );
   return out;
 }
 

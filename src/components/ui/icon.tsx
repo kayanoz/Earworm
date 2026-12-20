@@ -53,6 +53,8 @@ const ICONS = {
   tap: { ios: 'hand.tap', android: 'touch_app' },
   swap: { ios: 'arrow.left.arrow.right', android: 'swap_horiz' },
   queue: { ios: 'list.bullet', android: 'queue_music' },
+  link: { ios: 'link', android: 'link' },
+  video: { ios: 'film', android: 'movie' },
 } as const satisfies Record<string, { ios: string; android: string }>;
 
 export type IconName = keyof typeof ICONS;

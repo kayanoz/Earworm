@@ -23,7 +23,7 @@ render(fullIconSvg(), 1024, out('icon.png'));
 render(fullIconSvg({ rounded: true }), 1024, out('splash-icon.png'));
 render(backgroundSvg(), 1024, out('android-icon-background.png'));
 render(foregroundSvg(), 1024, out('android-icon-foreground.png'));
-render(foregroundSvg({ glow: false }), 1024, out('android-icon-monochrome.png'));
+render(foregroundSvg({ color: '#FFFFFF', glow: false }), 1024, out('android-icon-monochrome.png'));
 render(notificationSvg(), 96, out('notification-icon.png'));
 render(fullIconSvg({ rounded: true }), 48, out('favicon.png'));
 render(fullIconSvg({ rounded: true }), 512, join(root, 'assets', 'brand', 'icon-512.png'));

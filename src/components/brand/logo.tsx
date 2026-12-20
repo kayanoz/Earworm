@@ -18,15 +18,18 @@ export function Logo({ size = 56 }: { size?: number }) {
     <Svg width={size} height={size} viewBox="0 0 1024 1024">
       <Defs>
         <LinearGradient id="lg" x1="0" y1="0" x2="1" y2="1">
-          <Stop offset="0" stopColor="#5B21B6" />
-          <Stop offset="0.48" stopColor="#9D1FC4" />
-          <Stop offset="1" stopColor="#EC4899" />
+          <Stop offset="0" stopColor="#164E55" />
+          <Stop offset="1" stopColor="#0A1F24" />
+        </LinearGradient>
+        <LinearGradient id="mk" x1="0" y1="0" x2="1" y2="1">
+          <Stop offset="0" stopColor="#5EEAD4" />
+          <Stop offset="1" stopColor="#14B8A6" />
         </LinearGradient>
       </Defs>
       <Rect width={1024} height={1024} rx={236} fill="url(#lg)" />
       <G transform="translate(-12 -10)">
-        <Path d={SPIRAL} fill="none" stroke="#FFFFFF" strokeWidth={48} strokeLinecap="round" strokeLinejoin="round" />
-        <Ellipse cx={646} cy={752} rx={64} ry={46} fill="#FFFFFF" transform="rotate(-24 646 752)" />
+        <Path d={SPIRAL} fill="none" stroke="url(#mk)" strokeWidth={48} strokeLinecap="round" strokeLinejoin="round" />
+        <Ellipse cx={646} cy={752} rx={64} ry={46} fill="url(#mk)" transform="rotate(-24 646 752)" />
       </G>
     </Svg>
   );

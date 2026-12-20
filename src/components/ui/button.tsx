@@ -9,7 +9,8 @@ import { Brand, Radius, Spacing } from '@/constants/theme';
 import { useColors } from '@/hooks/use-theme';
 import { settingsStore } from '@/store/settings';
 
-type Variant = 'primary' | 'secondary' | 'ghost' | 'danger';
+/** `glass`: white-on-translucent, for buttons placed on the brand gradient. */
+type Variant = 'primary' | 'secondary' | 'ghost' | 'danger' | 'glass';
 type Size = 'sm' | 'md' | 'lg';
 
 interface Props {
@@ -36,21 +37,9 @@ export function haptic(kind: 'light' | 'medium' | 'success' | 'selection' = 'lig
 
 const HEIGHT: Record<Size, number> = { sm: 36, md: 46, lg: 54 };
 
-export function Button({
-  title,
-  onPress,
-  variant = 'primary',
-  size = 'md',
-  icon,
-  iconRight,
-  disabled,
-  loading,
-  style,
-  accessibilityLabel,
-  fullWidth,
-}: Props) {
+export function Button({ title, onPress, variant = 'primary', size = 'md', icon, iconRight, disabled, loading, style, accessibilityLabel, fullWidth }: Props) {
   const c = useColors();
-  const fg = variant === 'primary' ? c.onAccent : variant === 'danger' ? c.danger : variant === 'secondary' ? c.accentText : c.text;
+  const fg = variant === 'primary' || variant === 'glass' ? '#FFFFFF' : variant === 'danger' ? c.danger : variant === 'secondary' ? c.accentText : c.text;
   const iconSize = size === 'sm' ? 16 : 19;
   const content = (
     <View style={styles.row}>
@@ -79,7 +68,11 @@ export function Button({
         style,
       ]}>
       {variant === 'primary' ? (
-        <LinearGradient colors={Brand.gradient} start={{ x: 0, y: 0.2 }} end={{ x: 1, y: 0.8 }} style={[styles.fill, { paddingHorizontal: size === 'sm' ? Spacing.md : Spacing.xl }]}>
+        <LinearGradient
+          colors={Brand.gradient}
+          start={{ x: 0, y: 0.2 }}
+          end={{ x: 1, y: 0.8 }}
+          style={[styles.fill, { paddingHorizontal: size === 'sm' ? Spacing.md : Spacing.xl }]}>
           {content}
         </LinearGradient>
       ) : (
@@ -90,6 +83,7 @@ export function Button({
             variant === 'secondary' && { backgroundColor: c.accentSoft },
             variant === 'danger' && { backgroundColor: c.dangerSoft },
             variant === 'ghost' && { borderWidth: StyleSheet.hairlineWidth * 2, borderColor: c.border },
+            variant === 'glass' && { backgroundColor: 'rgba(255,255,255,0.18)', borderWidth: 1, borderColor: 'rgba(255,255,255,0.35)' },
           ]}>
           {content}
         </View>

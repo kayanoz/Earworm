@@ -29,6 +29,10 @@ export function safeExtension(name: string, mimeType?: string | null): string {
   if (mimeType?.includes('aac') || mimeType?.includes('mp4') || mimeType?.includes('m4a')) return 'm4a';
   if (mimeType?.includes('flac')) return 'flac';
   if (mimeType?.includes('ogg')) return 'ogg';
+  if (mimeType?.includes('quicktime')) return 'mov';
+  if (mimeType?.includes('3gpp')) return '3gp';
+  if (mimeType?.includes('webm')) return 'webm';
+  if (mimeType?.includes('matroska')) return 'mkv';
   return 'audio';
 }
 

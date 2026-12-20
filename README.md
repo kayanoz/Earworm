@@ -26,11 +26,16 @@ Upload a track and watch the notes fall onto a keyboard. Slow it down without ch
 
 ### 🎹 Transcription that stays on your phone
 
-- **Bring any audio file.** MP3, M4A/AAC, WAV and FLAC all work. Earworm copies the file into its own storage.
+- **Bring a song in three ways.**
+  - **Choose a file**: MP3, M4A/AAC, WAV, FLAC or OGG, or a **video** (MP4, MOV, 3GP, WebM, MKV). Earworm uses the video's soundtrack.
+  - **Paste a link** to an audio or video file. Dropbox and Google Drive share links are converted to direct downloads automatically.
+  - **Share → Earworm** from any app: Files, WhatsApp, Telegram or a browser (Android).
+
+  Earworm copies the audio into its own storage, so the original can be moved or deleted. Streaming services (YouTube, Spotify, Apple Music) don't allow downloads, so their links are politely refused.
 - **Runs entirely on the device.** Spotify's open-source [Basic Pitch](https://github.com/spotify/basic-pitch) model runs through TensorFlow Lite. Nothing is uploaded, and you don't need an account or a connection.
 - **Splits the hands.** A moving split point separates left and right hand, so you can see and practise each part.
 - **Adjustable sensitivity.** Choose Clean, Balanced or Detailed. Earworm keeps the raw model output, so re-tuning takes about a second and doesn't re-run the model.
-- **Works in the background.** Leave the app while a song transcribes and a notification tells you when it's ready.
+- **Works in the background.** On Android, transcription runs as a foreground service with a live progress notification, so it keeps going when you switch apps. Another notification tells you when the song is ready.
 - **MIDI export.** Get a type-1 `.mid` file with separate right-hand and left-hand tracks, ready for your DAW or notation app.
 
 ### 👀 A falling-notes player built for practice
@@ -66,7 +71,7 @@ Each finding becomes a **moment** you can play, loop or open as a lesson. It sho
 
 ### ✨ Polish
 
-- **Light and dark modes**, or follow the system. The violet-to-pink palette is tuned for contrast in both.
+- **Light and dark modes**, or follow the system. The "studio teal" palette is tuned for contrast in both. Left hand is teal, right hand is orange. Chords are coloured by function: teal tonic, blue predominant, orange dominant, amber for chromatic colour.
 - **A first-run walkthrough**, plus spotlight tours of the Library and the Player that you can replay from Settings.
 - **Notifications**: transcription finished or failed, and an optional daily practice reminder at a time you choose. Remote push tokens are supported too.
 - **Haptics, accessibility labels** and screen-reader roles on interactive controls. Respects the system font scale.
@@ -108,10 +113,11 @@ src/
   lib/
     music/             notes, chords, keys, tempo, analysis engine, concept library, MIDI writer
     transcription/     Basic Pitch windowing + note decoder, hand assignment
-  services/            transcriber (TFLite), job queue, synth, notifications, file storage, import
+  services/            transcriber (TFLite), job queue, synth, notifications, file storage, import (files, links, shares)
   store/               small persisted stores (expo-sqlite kv-store)
 tests/                 node:test suites for the theory engine and transcription decoder
 scripts/               icon generator, demo-song generator
+modules/earworm-work/  local Expo module: Android foreground service for background transcription
 ```
 
 ---
