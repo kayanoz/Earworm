@@ -4,6 +4,8 @@ export type ThemeMode = 'system' | 'light' | 'dark';
 export type NoteLabels = 'none' | 'letters' | 'solfege';
 export type PlaybackSource = 'mix' | 'original' | 'piano';
 export type HandFilter = 'both' | 'L' | 'R';
+/** 'piano': accurate piano model (slower). 'basic': Basic Pitch, quick and instrument-agnostic. */
+export type EngineChoice = 'piano' | 'basic';
 
 export interface Settings {
   themeMode: ThemeMode;
@@ -22,6 +24,7 @@ export interface Settings {
   toursSeen: string[];
   /** Number of completed transcriptions – used for gentle prompts. */
   transcriptions: number;
+  engine: EngineChoice;
 }
 
 export const DEFAULT_SETTINGS: Settings = {
@@ -38,6 +41,7 @@ export const DEFAULT_SETTINGS: Settings = {
   onboarded: false,
   toursSeen: [],
   transcriptions: 0,
+  engine: 'piano',
 };
 
 export const settingsStore = createPersistedStore<Settings>('earworm.settings.v1', DEFAULT_SETTINGS);

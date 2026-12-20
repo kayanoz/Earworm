@@ -26,6 +26,8 @@ export interface RawNote {
   endFrame: number;
   pitch: number;
   amplitude: number;
+  /** Strongest model onset (attack) activation around the note's start, 0..1. */
+  onset?: number;
 }
 
 export interface Posteriorgram {
@@ -124,6 +126,7 @@ export function outputToNotes(post: Posteriorgram, options: NoteCreationOptions 
   if (n < 2) return [];
   const frames = post.frames;
   let onsets = post.onsets;
+  const modelOnsets = post.onsets;
 
   // constrain_frequency
   const loIdx = minPitch !== undefined ? Math.max(0, Math.round(minPitch) - MIDI_OFFSET) : 0;
@@ -161,6 +164,13 @@ export function outputToNotes(post: Posteriorgram, options: NoteCreationOptions 
     if (p < MAX_FREQ_IDX) remaining[t * P + p + 1] = 0;
     if (p > 0) remaining[t * P + p - 1] = 0;
   };
+  // Attack strength straight from the model (before inferred onsets), used later to tell
+  // real re-strikes from fragments of a held note and from overtone ghosts.
+  const attack = (t0: number, p: number) => {
+    let m = 0;
+    for (let t = Math.max(0, t0 - 2); t <= Math.min(n - 1, t0 + 2); t++) m = Math.max(m, modelOnsets[t * P + p]);
+    return m;
+  };
   const mean = (a: number, b: number, p: number) => {
     let s = 0;
     for (let t = a; t < b; t++) s += frames[t * P + p];
@@ -179,7 +189,7 @@ export function outputToNotes(post: Posteriorgram, options: NoteCreationOptions 
     i -= k;
     if (i - start <= minNoteLength) continue;
     for (let t = start; t < i; t++) zero(t, p);
-    notes.push({ startFrame: start, endFrame: i, pitch: p + MIDI_OFFSET, amplitude: mean(start, i, p) });
+    notes.push({ startFrame: start, endFrame: i, pitch: p + MIDI_OFFSET, amplitude: mean(start, i, p), onset: attack(start, p) });
   }
 
   if (melodiaTrick) {
@@ -216,7 +226,7 @@ export function outputToNotes(post: Posteriorgram, options: NoteCreationOptions 
       }
       const iStart = i + 1 + k;
       if (iEnd - iStart <= minNoteLength) continue;
-      notes.push({ startFrame: iStart, endFrame: iEnd, pitch: p + MIDI_OFFSET, amplitude: mean(iStart, iEnd, p) });
+      notes.push({ startFrame: iStart, endFrame: iEnd, pitch: p + MIDI_OFFSET, amplitude: mean(iStart, iEnd, p), onset: attack(iStart, p) });
     }
   }
   return notes;

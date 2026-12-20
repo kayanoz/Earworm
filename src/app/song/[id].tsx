@@ -36,7 +36,7 @@ import { keyName } from '@/lib/music/key';
 import { formatTime } from '@/lib/music/notes';
 import { barBeatAt } from '@/lib/music/tempo';
 import type { NoteEvent } from '@/lib/music/types';
-import { retuneTranscription } from '@/services/jobs';
+import { enqueueTranscription, retuneTranscription, useJob } from '@/services/jobs';
 import { confirmDelete, exportMidi } from '@/services/song-actions';
 import { audioFileFor, readNotes } from '@/services/song-files';
 import { getSong, updateSong, useSong } from '@/store/library';
@@ -101,6 +101,7 @@ export default function SongScreen() {
   const params = useLocalSearchParams<{ id: string; tab?: Tab; concept?: string; t?: string }>();
   const id = params.id;
   const song = useSong(id);
+  const job = useJob(id);
   const c = useColors();
 
   const [version, setVersion] = useState(0);
@@ -108,6 +109,14 @@ export default function SongScreen() {
   const [loaded, setLoaded] = useState<{ key: string; notes: NoteEvent[] | null } | null>(null);
   const notes = loaded?.key === loadKey ? loaded.notes : null;
   const loadError = loaded?.key === loadKey && loaded.notes === null;
+
+  // Re-transcribed (e.g. with the other engine): load the new notes once it's ready again.
+  const status = song?.status;
+  const wasReady = useRef(status === 'ready');
+  useEffect(() => {
+    if (status === 'ready' && !wasReady.current) setVersion((v) => v + 1);
+    wasReady.current = status === 'ready';
+  }, [status]);
 
   useEffect(() => {
     let alive = true;
@@ -133,7 +142,12 @@ export default function SongScreen() {
     return (
       <View style={[styles.center, { backgroundColor: c.background }]}>
         <ActivityIndicator color={c.accent} />
-        <Text variant="headline">Still transcribing…</Text>
+        <Text variant="headline">{song.status === 'failed' ? 'Transcription didn’t finish' : 'Still transcribing…'}</Text>
+        {job && job.stage !== 'queued' && song.status !== 'failed' ? (
+          <Text variant="caption" color="textSecondary">
+            {Math.round(job.progress * 100)}%
+          </Text>
+        ) : null}
         <Button title="Back to library" variant="ghost" onPress={() => router.back()} />
       </View>
     );
@@ -530,6 +544,26 @@ function Player({
         <SheetRow icon="tune" label="Transcription sensitivity" detail={`${Math.round(song.sensitivity * 100)}%`} onPress={() => setSheet('sensitivity')} />
         <SheetRow icon="download" label="Export MIDI" onPress={() => (setSheet(null), void exportMidi(song))} />
         <SheetRow icon="edit" label="Rename" onPress={() => setSheet('rename')} />
+        {song.artist && !song.isDemo ? (
+          <SheetRow
+            icon="swap"
+            label="Swap title and artist"
+            onPress={() => (updateSong(songId, { title: song.artist!, artist: song.title }), setSheet(null))}
+          />
+        ) : null}
+        {song.audioFile ? (
+          <SheetRow
+            icon="waveform"
+            label={song.engine === 'piano' ? 'Re-transcribe with Fast engine' : 'Re-transcribe with Piano engine'}
+            detail={song.engine === 'piano' ? 'Any instrument' : 'More accurate'}
+            onPress={() => {
+              setSheet(null);
+              pb.pause();
+              enqueueTranscription(songId, song.engine === 'piano' ? 'basic' : 'piano');
+              showToast('Re-transcribing – this song will update when it’s done', { icon: 'waveform' });
+            }}
+          />
+        ) : null}
         <SheetRow
           icon={song.favorite ? 'heart' : 'heart'}
           label={song.favorite ? 'Remove from favourites' : 'Add to favourites'}

@@ -27,12 +27,18 @@ Upload a track and watch the notes fall onto a keyboard. Slow it down without ch
 ### 🎹 Transcription that stays on your phone
 
 - **Bring a song in three ways.**
-  - **Choose a file**: MP3, M4A/AAC, WAV, FLAC or OGG, or a **video** (MP4, MOV, 3GP, WebM, MKV). Earworm uses the video's soundtrack.
+  - **Choose files** (one or several at once; they queue up): MP3, M4A/AAC, WAV, FLAC or OGG, or a **video** (MP4, MOV, 3GP, WebM, MKV). Earworm uses the video's soundtrack.
   - **Paste a link** to an audio or video file. Dropbox and Google Drive share links are converted to direct downloads automatically.
   - **Share → Earworm** from any app: Files, WhatsApp, Telegram or a browser (Android).
 
   Earworm copies the audio into its own storage, so the original can be moved or deleted. Streaming services (YouTube, Spotify, Apple Music) don't allow downloads, so their links are politely refused.
-- **Runs entirely on the device.** Spotify's open-source [Basic Pitch](https://github.com/spotify/basic-pitch) model runs through TensorFlow Lite. Nothing is uploaded, and you don't need an account or a connection.
+- **Two engines, both on the device.**
+  - **Piano** (default) is ByteDance's [High-resolution Piano Transcription](https://github.com/bytedance/piano_transcription) network, trained on concert-grand recordings. It is the most accurate choice for piano: onsets to within a few milliseconds, note lengths, and how hard each key was struck. It takes a few minutes per song.
+  - **Fast** is Spotify's [Basic Pitch](https://github.com/spotify/basic-pitch). It finishes in about a minute and works on any instrument, but is less precise on piano.
+
+  On eight real Disklavier recordings from the [Saarland Music Data](https://zenodo.org/records/13753319) set (Bach and Chopin, not used to train either model), the Piano engine scores a mean note F1 of **0.988** (onsets within 50 ms, exact pitch), against 0.54 for Fast. On a Galaxy A17, Piano takes about 2× the song's length; Fast is under a minute.
+
+  Pick the default in Settings, or re-transcribe one song with the other engine from its ••• menu. Both run through TensorFlow Lite. Nothing is uploaded, and you don't need an account or a connection.
 - **Splits the hands.** A moving split point separates left and right hand, so you can see and practise each part.
 - **Adjustable sensitivity.** Choose Clean, Balanced or Detailed. Earworm keeps the raw model output, so re-tuning takes about a second and doesn't re-run the model.
 - **Works in the background.** On Android, transcription runs as a foreground service with a live progress notification, so it keeps going when you switch apps. Another notification tells you when the song is ready.
@@ -82,10 +88,14 @@ Each finding becomes a **moment** you can play, loop or open as a lesson. It sho
 ## How it works
 
 ```text
- audio file ──► decode + resample (22.05 kHz mono) ──► Basic Pitch (TFLite, on-device)
-                                                          │  onset / note / contour posteriorgrams
-                                                          ▼
-                     note events ◄── peak picking + melodia tracking (faithful port of basic-pitch's decoder)
+ audio file ──► decode + resample ──┬──► Piano: log-mel (JS) ──► ByteDance CRNN (TFLite, int8 weights)
+                                    │        frame / onset / offset / velocity regressions, 100 fps
+                                    │                         ▼
+                                    │        onset-offset regression decoder (port of the reference)
+                                    │
+                                    └──► Fast: Basic Pitch (TFLite) ──► peak picking + melodia tracking
+                                                              │
+                     note events ◄────────────────────────────┘
                           │
             hand split ◄──┤──► tempo & beat grid ──► bar-aligned chord segmentation
                           │                                 │
@@ -97,9 +107,17 @@ Each finding becomes a **moment** you can play, loop or open as a lesson. It sho
                                                    moments & lessons
 ```
 
-1. **Decode.** `react-native-audio-api` decodes the file and resamples it to the model's 22,050 Hz.
-2. **Listen.** The audio is cut into overlapping 2-second windows and run through the Basic Pitch TFLite model with `react-native-fast-tflite`. Progress shows in the library and in a notification.
-3. **Decode notes.** A TypeScript port of Basic Pitch's own note decoder turns the onset and frame probabilities into notes. Sensitivity sets its thresholds.
+1. **Decode.** `react-native-audio-api` decodes the file and resamples it to the engine's rate (16 kHz for Piano, 22.05 kHz for Fast).
+2. **Listen.**
+   - *Piano:* the audio is cut into 10-second segments that overlap by 2 seconds. Each segment's log-mel spectrogram (2048-point FFT, 229 Slaney mel bands, computed in TypeScript to match the training features exactly) goes through the network with `react-native-fast-tflite`.
+   - *Fast:* overlapping 2-second windows go through Basic Pitch.
+
+   Progress shows in the library and in a notification.
+3. **Decode notes.**
+   - *Piano:* a TypeScript port of the paper's regression decoder finds onset and offset peaks with sub-frame precision. Quiet blips shorter than 0.1 s (hammer noise, resonance) are dropped.
+   - *Fast:* a port of Basic Pitch's own decoder is used, plus clean-up for overtone ghosts and fragmented held notes.
+
+   Sensitivity sets the thresholds of either decoder.
 4. **Understand.** Pure TypeScript modules in `src/lib/music` find the tempo, segment the chords bar by bar, name them, and look for the patterns listed above. Unit tests check them against ground truth.
 5. **Play.** `expo-audio` plays the original with pitch-preserving rate control. A small additive synth on the Web Audio API renders the transcription. A Reanimated shared value drives the roll on the UI thread, so it scrolls smoothly at any speed.
 
@@ -112,7 +130,7 @@ src/
   hooks/               usePlayback (transport engine), theme hooks
   lib/
     music/             notes, chords, keys, tempo, analysis engine, concept library, MIDI writer
-    transcription/     Basic Pitch windowing + note decoder, hand assignment
+    transcription/     piano engine (front-end, segmenting, regression decoder), Basic Pitch windowing + decoder, hand assignment
   services/            transcriber (TFLite), job queue, synth, notifications, file storage, import (files, links, shares)
   store/               small persisted stores (expo-sqlite kv-store)
 tests/                 node:test suites for the theory engine and transcription decoder
@@ -154,7 +172,7 @@ Remote push on Android needs Firebase credentials (`google-services.json`, uploa
 
 ## Limitations
 
-- **Earworm doesn't isolate the piano.** Basic Pitch transcribes every pitched instrument it hears. Solo piano and piano-led recordings transcribe best. On a full band mix, vocals, bass and guitar can show up as notes too. The **Clean** sensitivity setting helps, and **Mix** playback makes stray notes easy to spot.
+- **Earworm doesn't separate the piano from a band.** The Piano engine is trained on solo piano and largely ignores other sounds, but on a dense mix it can still pick up bass or organ lines. The Fast engine transcribes every pitched instrument it hears. Solo piano and piano-led recordings transcribe best. The **Clean** sensitivity setting helps, and **Mix** playback makes stray notes easy to spot.
 - Chord and pattern analysis is **probabilistic**. It is usually right on clear harmony, but rubato, very dense voicings or heavy reverb can confuse it. Treat it like a knowledgeable friend, not an answer key.
 - Very long files (over about 15 minutes) work but take a while on older phones.
 
@@ -162,7 +180,8 @@ Remote push on Android needs Firebase credentials (`google-services.json`, uploa
 
 ## Credits & licences
 
-- Transcription model: [Basic Pitch](https://github.com/spotify/basic-pitch) by Spotify's Audio Intelligence Lab, Apache License 2.0. The bundled `assets/models/basic-pitch.tflite` is the unmodified ICASSP 2022 model.
+- Piano transcription model: [High-resolution Piano Transcription with Pedals by Regressing Onset and Offset Times](https://github.com/bytedance/piano_transcription) by Qiuqiang Kong, Bochen Li, Xuchen Song, Yuan Wan and Yuxuan Wang (ByteDance). Code: Apache License 2.0. The pretrained weights ([Zenodo 4034264](https://zenodo.org/record/4034264)) are licensed CC BY 4.0. The bundled `assets/models/piano.tflite` is a modified version: the note sub-network was converted to TensorFlow Lite with int8 dynamic-range weights, and the spectrogram front-end moved out of the network into `src/lib/transcription/piano-frontend.ts`.
+- Fast transcription model: [Basic Pitch](https://github.com/spotify/basic-pitch) by Spotify's Audio Intelligence Lab, Apache License 2.0. The bundled `assets/models/basic-pitch.tflite` is the unmodified ICASSP 2022 model.
 - Built with [Expo](https://expo.dev), [react-native-fast-tflite](https://github.com/mrousavy/react-native-fast-tflite), [react-native-audio-api](https://github.com/software-mansion/react-native-audio-api), Reanimated and Gesture Handler.
 - Fonts: Sora and Inter (SIL Open Font License).
 - The demo song *Sunday Glow* is an original composition made for Earworm.

@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 
+import { dropOvertoneGhosts, mergeHeldFragments } from '../src/lib/transcription/notes-from-raw';
+
 import {
   ANNOT_N_FRAMES,
   AUDIO_N_SAMPLES,
@@ -112,5 +114,30 @@ describe('hand assignment', () => {
     const out = assignHands([mk(43), mk(50), mk(62), mk(65), mk(69)]);
     const lh = out.filter((n) => n.hand === 'L').map((n) => n.pitch);
     assert.deepEqual(lh, [43, 50]);
+  });
+});
+
+describe('note cleanup', () => {
+  const raw = (pitch: number, startFrame: number, endFrame: number, amplitude: number, onset: number) => ({ pitch, startFrame, endFrame, amplitude, onset });
+
+  it('merges a weak-attack fragment back into the held note it continues', () => {
+    const out = mergeHeldFragments([raw(60, 0, 80, 0.6, 0.9), raw(60, 82, 150, 0.4, 0.4)]);
+    assert.equal(out.length, 1);
+    assert.equal(out[0].endFrame, 150);
+  });
+
+  it('keeps a real re-strike of the same pitch', () => {
+    const out = mergeHeldFragments([raw(60, 0, 40, 0.6, 0.9), raw(60, 42, 80, 0.6, 0.88)]);
+    assert.equal(out.length, 2);
+  });
+
+  it('drops a quiet octave-plus-fifth ghost but keeps octaves and loud upper notes', () => {
+    const out = dropOvertoneGhosts([
+      raw(48, 0, 100, 0.8, 0.9), // fundamental
+      raw(67, 1, 90, 0.35, 0.85), // +19, much quieter → ghost
+      raw(60, 0, 100, 0.3, 0.6), // +12 octave → always kept
+      raw(72, 2, 100, 0.7, 0.9), // +24 but nearly as loud → real
+    ]);
+    assert.deepEqual(out.map((n) => n.pitch).sort(), [48, 60, 72]);
   });
 });

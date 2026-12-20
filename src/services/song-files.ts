@@ -3,6 +3,7 @@ import { Directory, File, Paths } from 'expo-file-system';
 import type { NoteEvent } from '@/lib/music/types';
 import type { Posteriorgram } from '@/lib/transcription/basic-pitch';
 import { dequantize, N_PITCHES, quantize } from '@/lib/transcription/basic-pitch';
+import type { PianoPosteriorgram } from '@/lib/transcription/piano-regress';
 
 /** Root folder holding one sub-folder per song. */
 function songsRoot(): Directory {
@@ -61,30 +62,40 @@ export async function readNotes(id: string): Promise<NoteEvent[] | null> {
   return parsed.notes.map(([pitch, s, e, v, h]) => ({ pitch, start: s / 1000, end: e / 1000, velocity: v / 100, hand: h === 0 ? 'L' : 'R' }));
 }
 
-/** Store the model output (onsets + frames) quantised to bytes so sensitivity can be changed later without re-running the model. */
-export async function writePosteriorgram(id: string, post: Posteriorgram): Promise<void> {
-  const f = new File(songDir(id), 'posteriorgram.bin');
-  const header = new Uint8Array(new Uint32Array([post.nFrames]).buffer);
-  const body = new Uint8Array(4 + post.nFrames * N_PITCHES * 2);
-  body.set(header, 0);
-  body.set(quantize(post.onsets), 4);
-  body.set(quantize(post.frames), 4 + post.nFrames * N_PITCHES);
+/** Any engine's stored model output. */
+export type StoredPosteriorgram = Posteriorgram | PianoPosteriorgram;
+
+/**
+ * Store the model output quantised to bytes so sensitivity can be changed later without
+ * re-running the model. Basic Pitch keeps onsets + frames in posteriorgram.bin; the piano engine
+ * keeps frames, onsets, offsets and velocities in piano.bin. Only the latest engine's file is kept.
+ */
+export async function writePosteriorgram(id: string, post: StoredPosteriorgram): Promise<void> {
+  const piano = 'engine' in post && post.engine === 'piano';
+  const f = new File(songDir(id), piano ? 'piano.bin' : 'posteriorgram.bin');
+  const other = new File(songDir(id), piano ? 'posteriorgram.bin' : 'piano.bin');
+  if (other.exists) other.delete();
+  const mats = piano ? [post.frames, post.onsets, post.offsets, post.velocities] : [post.onsets, post.frames];
+  const size = post.nFrames * N_PITCHES;
+  const body = new Uint8Array(4 + size * mats.length);
+  body.set(new Uint8Array(new Uint32Array([post.nFrames]).buffer), 0);
+  mats.forEach((m, i) => body.set(quantize(m), 4 + i * size));
   if (!f.exists) f.create();
   await f.write(body);
 }
 
-export async function readPosteriorgram(id: string): Promise<Posteriorgram | null> {
-  const f = new File(songDir(id), 'posteriorgram.bin');
+export async function readPosteriorgram(id: string): Promise<StoredPosteriorgram | null> {
+  const piano = new File(songDir(id), 'piano.bin');
+  const f = piano.exists ? piano : new File(songDir(id), 'posteriorgram.bin');
   if (!f.exists) return null;
   const bytes = await f.bytes();
   const nFrames = new Uint32Array(bytes.slice(0, 4).buffer)[0];
   const size = nFrames * N_PITCHES;
-  if (bytes.length < 4 + size * 2) return null;
-  return {
-    nFrames,
-    onsets: dequantize(bytes.subarray(4, 4 + size)),
-    frames: dequantize(bytes.subarray(4 + size, 4 + size * 2)),
-  };
+  const count = piano.exists ? 4 : 2;
+  if (bytes.length < 4 + size * count) return null;
+  const mat = (i: number) => dequantize(bytes.subarray(4 + i * size, 4 + (i + 1) * size));
+  if (piano.exists) return { engine: 'piano', nFrames, frames: mat(0), onsets: mat(1), offsets: mat(2), velocities: mat(3) };
+  return { nFrames, onsets: mat(0), frames: mat(1) };
 }
 
 export function deleteSongFiles(id: string): void {

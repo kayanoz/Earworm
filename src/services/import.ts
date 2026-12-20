@@ -14,15 +14,43 @@ export const IMPORT_MIME_TYPES = ['audio/*', 'video/mp4', 'video/quicktime', 'vi
 const MEDIA_EXTENSIONS = /\.(mp3|m4a|aac|wav|wave|flac|ogg|oga|opus|aif|aiff|caf|amr|wma|mp4|m4v|mov|3gp|webm|mkv)$/i;
 
 /** "02 - Artist_Name - Song Title (Live).mp3" → { title: "Song Title (Live)", artist: "Artist Name" } */
-export function titleFromFileName(name: string): { title: string; artist?: string } {
+/** Download-site and upload decorations that aren't part of a song's name. */
+const NOISE =
+  /\s*\((?:[^()]*\b(?:official|lyrics?|video|audio|visuali[sz]er|version|remaster(?:ed)?|mp3|m4a|kbps|\d{2,3}k|hd|hq|4k)\b[^()]*)\)\s*/gi;
+/** A part made only of performance words ("Cello & Piano", "Piano Cover") isn't an artist. */
+const PERFORMANCE =
+  /^(?:(?:solo|piano|cello|violin|viola|flute|sax(?:ophone)?|guitar|organ|keys|strings|orchestra|choir|cover|instrumental|karaoke|acoustic|version|duet|and|&|\/|\+|x)\s*)+$/i;
+
+/**
+ * Guess title and artist from a file name. "Artist - Title" is the usual convention, but plenty
+ * of files are "Title - Artist" or "Title - Piano Cover". Read it the other way round when the
+ * right-hand part is an artist already in the library, or describes the performance.
+ */
+export function titleFromFileName(name: string, knownArtists: readonly string[] = []): { title: string; artist?: string } {
   const base = name
     .replace(/\.[a-z0-9]{2,5}$/i, '')
+    .replace(/\s*\(\d{1,2}\)$/, '') // "song (1).mp3": a second download of the same file
+    .replace(/\s*\[[^\]]*\]\s*/g, ' ') // [BEST WEDDING VERSION], [Lyrics], [4K]…
+    .replace(/([a-z])_s\b/gi, '$1\u2019s') // downloaders turn ' into _: Pachelbel_s → Pachelbel’s
+    .replace(/\s+_\s+/g, ' & ') // and & or / into a spaced _: Cello _ Piano
     .replace(/[_]+/g, ' ')
+    .replace(NOISE, ' ')
     .replace(/^\d{1,3}\s*[-.]\s*/, '')
     .replace(/\s+/g, ' ')
     .trim();
-  const parts = base.split(/\s+-\s+/);
-  if (parts.length >= 2) return { artist: parts[0].trim(), title: parts.slice(1).join(' - ').trim() || base };
+  const parts = base.split(/\s+[-–—]\s+/);
+  if (parts.length >= 2) {
+    const known = new Set(knownArtists.map((a) => a.trim().toLowerCase()));
+    const first = parts[0].trim();
+    const last = parts[parts.length - 1].trim();
+    const lastIsArtist = known.has(last.toLowerCase()) && !known.has(first.toLowerCase());
+    const bare = (x: string) => x.replace(/\([^()]*\)/g, '').trim();
+    const lastIsPerformance = PERFORMANCE.test(bare(last)) && !PERFORMANCE.test(bare(first));
+    if (lastIsArtist || lastIsPerformance) {
+      return { artist: last, title: parts.slice(0, -1).join(' - ').trim() };
+    }
+    return { artist: first, title: parts.slice(1).join(' - ').trim() || base };
+  }
   return { title: base || 'Untitled song' };
 }
 
@@ -58,7 +86,8 @@ async function copyAndQueue(uri: string, name: string, mimeType?: string | null)
   assertEnoughSpace();
   const id = newSongId();
   const fileName = await importAudio(id, uri, name, mimeType);
-  const { title, artist } = titleFromFileName(name);
+  const known = libraryStore.get().songs.map((x) => x.artist).filter((a): a is string => !!a);
+  const { title, artist } = titleFromFileName(name, known);
   upsertSong({
     id,
     title,
@@ -74,11 +103,13 @@ async function copyAndQueue(uri: string, name: string, mimeType?: string | null)
   return id;
 }
 
-export async function pickAndImportSong(): Promise<string | null> {
-  const res = await DocumentPicker.getDocumentAsync({ type: IMPORT_MIME_TYPES, copyToCacheDirectory: true, multiple: false });
-  if (res.canceled || !res.assets?.length) return null;
-  const asset = res.assets[0];
-  return importFromUri(asset.uri, asset.name, asset.mimeType);
+/** Pick one or more files and queue them all. Returns the new song ids (empty if cancelled). */
+export async function pickAndImportSongs(): Promise<string[]> {
+  const res = await DocumentPicker.getDocumentAsync({ type: IMPORT_MIME_TYPES, copyToCacheDirectory: true, multiple: true });
+  if (res.canceled || !res.assets?.length) return [];
+  const ids: string[] = [];
+  for (const asset of res.assets) ids.push(await importFromUri(asset.uri, asset.name, asset.mimeType));
+  return ids;
 }
 
 // ---------------------------------------------------------------------------

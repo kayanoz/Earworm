@@ -19,7 +19,7 @@ import { Text } from '@/components/ui/text';
 import { Brand, Fonts, MaxContentWidth, Radius, Spacing } from '@/constants/theme';
 import { useColors } from '@/hooks/use-theme';
 import { enqueueTranscription, onJobComplete } from '@/services/jobs';
-import { importDemoSong, LinkImportError, pickAndImportSong } from '@/services/import';
+import { importDemoSong, LinkImportError, pickAndImportSongs } from '@/services/import';
 import { confirmDelete, exportMidi } from '@/services/song-actions';
 import { getSong, libraryStore, updateSong, useSongs, type Song } from '@/store/library';
 import { useSettings } from '@/store/settings';
@@ -122,11 +122,10 @@ export default function LibraryScreen() {
   const onImport = async () => {
     setBusy('import');
     try {
-      const id = await pickAndImportSong();
-      if (id)
-        showToast('Transcribing… you can keep using the app.', {
-          icon: 'waveform',
-        });
+      const ids = await pickAndImportSongs();
+      if (ids.length === 1) showToast('Transcribing… you can keep using the app.', { icon: 'waveform' });
+      else if (ids.length > 1)
+        showToast(`${ids.length} songs queued – they’ll transcribe one after another.`, { icon: 'waveform' });
     } catch (e) {
       showToast(e instanceof LinkImportError ? e.message : 'That file couldn’t be imported.', { tone: 'error' });
     } finally {

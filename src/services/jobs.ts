@@ -7,9 +7,9 @@ import { keyName } from '@/lib/music/key';
 import { notesFromPosteriorgram } from '@/lib/transcription/pipeline';
 import { notifyTranscriptionFailed, notifyTranscriptionReady } from '@/services/notifications';
 import { audioFileFor, readPosteriorgram, writeNotes, writePosteriorgram } from '@/services/song-files';
-import { runTranscriptionModel } from '@/services/transcriber';
+import { runPianoModel, runTranscriptionModel } from '@/services/transcriber';
 import { getSong, updateSong } from '@/store/library';
-import { settingsStore } from '@/store/settings';
+import { settingsStore, type EngineChoice } from '@/store/settings';
 import { yieldToUI } from '@/services/yield-to-ui';
 import { backgroundWork } from '../../modules/earworm-work';
 
@@ -108,8 +108,13 @@ function stageProgress(stage: JobStage, p: number) {
   return a + (b - a) * p;
 }
 
-export function enqueueTranscription(songId: string) {
+const engineFor = new Map<string, EngineChoice>();
+
+/** Queue a song. `engine` overrides the default engine from Settings for this run. */
+export function enqueueTranscription(songId: string, engine?: EngineChoice) {
   cancelled.delete(songId);
+  if (engine) engineFor.set(songId, engine);
+  else engineFor.delete(songId);
   if (!queue.includes(songId)) queue.push(songId);
   updateSong(songId, { status: 'queued', error: undefined });
   setJob(songId, { stage: 'queued', progress: 0, startedAt: Date.now(), error: undefined });
@@ -167,7 +172,10 @@ async function runJob(songId: string) {
   setJob(songId, { stage: 'decoding', progress: 0, startedAt: Date.now() });
   try {
     const file = audioFileFor(songId, song.audioFile);
-    const { posteriorgram, duration } = await runTranscriptionModel(
+    const engine = engineFor.get(songId) ?? settingsStore.get().engine;
+    engineFor.delete(songId);
+    const run = engine === 'piano' ? runPianoModel : runTranscriptionModel;
+    const { posteriorgram, duration } = await run(
       file.uri,
       ({ stage, progress }) => setJob(songId, { stage, progress: stageProgress(stage, progress) }),
       () => cancelled.has(songId),
@@ -183,6 +191,7 @@ async function runJob(songId: string) {
     const k = keyName(analysis.key);
     updateSong(songId, {
       status: 'ready',
+      engine,
       duration,
       noteCount: notes.length,
       keyName: k,

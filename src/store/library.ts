@@ -20,6 +20,8 @@ export interface Song {
   difficulty?: string;
   /** Transcription sensitivity 0..1 (maps to onset/frame thresholds). */
   sensitivity: number;
+  /** Engine that produced the current notes (absent: Basic Pitch, songs from before 1.2). */
+  engine?: 'piano' | 'basic';
   lastPlayedAt?: number;
   lastPosition?: number;
   favorite?: boolean;

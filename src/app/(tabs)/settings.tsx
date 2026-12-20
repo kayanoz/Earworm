@@ -16,7 +16,7 @@ import { MaxContentWidth, Radius, Spacing } from '@/constants/theme';
 import { useColors } from '@/hooks/use-theme';
 import { getPermissionStatus, registerForPush, requestPermission, syncPracticeReminder } from '@/services/notifications';
 import { useSongs } from '@/store/library';
-import { resetTours, settingsStore, useSettings, type NoteLabels, type ThemeMode } from '@/store/settings';
+import { resetTours, settingsStore, useSettings, type EngineChoice, type NoteLabels, type ThemeMode } from '@/store/settings';
 
 function Group({ children }: { children: ReactNode }) {
   const c = useColors();
@@ -296,6 +296,30 @@ export default function SettingsScreen() {
         </View>
 
         <View>
+          <SectionHeader title="Transcription" />
+          <Group>
+            <View style={styles.block}>
+              <Text variant="headline">Engine for new songs</Text>
+              <Text variant="caption" color="textSecondary">
+                {s.engine === 'piano'
+                  ? 'Piano: a model trained on concert piano recordings. Most accurate notes, timing and dynamics; takes a few minutes per song.'
+                  : 'Fast: Basic Pitch. Done in about a minute and copes with any instrument, but less precise on piano.'}
+              </Text>
+              <View style={styles.chips}>
+                {(
+                  [
+                    ['piano', 'Piano · accurate'],
+                    ['basic', 'Fast'],
+                  ] as [EngineChoice, string][]
+                ).map(([v, label]) => (
+                  <Chip key={v} label={label} small selected={s.engine === v} onPress={() => settingsStore.set({ engine: v })} />
+                ))}
+              </View>
+            </View>
+          </Group>
+        </View>
+
+        <View>
           <SectionHeader title="Notifications" />
           <Group>
             <Row
@@ -380,9 +404,9 @@ export default function SettingsScreen() {
             <Row icon="info" title="Privacy" detail="Transcription runs entirely on your device. Your audio is never uploaded." />
             <Row
               icon="waveform"
-              title="Transcription engine"
-              detail="Basic Pitch by Spotify (Apache-2.0), running on-device with TensorFlow Lite."
-              onPress={() => void Linking.openURL('https://github.com/spotify/basic-pitch')}
+              title="Transcription models"
+              detail="Piano: High-resolution Piano Transcription by ByteDance (Kong et al., weights CC-BY-4.0). Fast: Basic Pitch by Spotify (Apache-2.0). Both run on-device with TensorFlow Lite."
+              onPress={() => void Linking.openURL('https://github.com/bytedance/piano_transcription')}
               last
             />
           </Group>
