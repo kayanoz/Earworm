@@ -407,6 +407,12 @@ export default function SettingsScreen() {
               title="Transcription models"
               detail="Piano: High-resolution Piano Transcription by ByteDance (Kong et al., weights CC-BY-4.0). Fast: Basic Pitch by Spotify (Apache-2.0). Both run on-device with TensorFlow Lite."
               onPress={() => void Linking.openURL('https://github.com/bytedance/piano_transcription')}
+            />
+            <Row
+              icon="music"
+              title="Piano sound"
+              detail="Salamander Grand Piano by Alexander Holm (CC BY 3.0), a sampled Yamaha C5 concert grand."
+              onPress={() => void Linking.openURL('https://archive.org/details/SalamanderGrandPianoV3')}
               last
             />
           </Group>

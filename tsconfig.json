@@ -17,5 +17,5 @@
     ".expo/types/**/*.ts",
     "expo-env.d.ts"
   ],
-  "exclude": ["node_modules", "tests", "scripts"]
+  "exclude": ["node_modules", "tests", "scripts", "web"]
 }

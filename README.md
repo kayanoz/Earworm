@@ -9,7 +9,7 @@
 Earworm works like a piano transcriber and a theory teacher in your pocket.
 Upload a track and watch the notes fall onto a keyboard. Slow it down without changing the pitch, loop the hard bar, and read in plain English why each chord works.
 
-[Download the Android APK](../../releases/latest) · [How it works](#how-it-works) · [Development](#development)
+[Download the Android APK](../../releases/latest) · [Web app for iPhone](#web-app-iphone-and-desktop) · [How it works](#how-it-works) · [Development](#development)
 
 </div>
 
@@ -85,6 +85,16 @@ Each finding becomes a **moment** you can play, loop or open as a lesson. It sho
 
 ---
 
+## Web app (iPhone and desktop)
+
+There's no iOS build yet. Instead, [`web/`](web) holds the whole app as an installable web app (PWA), built with Next.js, with the same screens and features. It runs the same two transcription models in the browser through LiteRT.js (WebAssembly), inside a Web Worker. The library is stored on the device, and audio is never uploaded.
+
+- **iPhone:** open the site in Safari, tap **Share**, then **Add to Home Screen**. It then opens full-screen and works offline.
+- **Android and desktop:** use the install button in the app or the browser.
+- **Deploy:** import the repo in Vercel and set the **Root Directory** to `web`. See [web/README.md](web/README.md).
+
+In-browser transcription is single-threaded. It is slower than the Android app, about 5× the song's length on a laptop, and slower on phones. Keep the tab open while it works. On a real Chopin recording (SMD), the web pipeline scored an F1 of 0.97.
+
 ## How it works
 
 ```text
@@ -119,7 +129,7 @@ Each finding becomes a **moment** you can play, loop or open as a lesson. It sho
 
    Sensitivity sets the thresholds of either decoder.
 4. **Understand.** Pure TypeScript modules in `src/lib/music` find the tempo, segment the chords bar by bar, name them, and look for the patterns listed above. Unit tests check them against ground truth.
-5. **Play.** `expo-audio` plays the original with pitch-preserving rate control. A small additive synth on the Web Audio API renders the transcription. A Reanimated shared value drives the roll on the UI thread, so it scrolls smoothly at any speed.
+5. **Play.** `expo-audio` plays the original with pitch-preserving rate control. A sampled concert grand (Salamander, pitch-shifted from the nearest of 30 samples) on the Web Audio API renders the transcription. A Reanimated shared value drives the roll on the UI thread, so it scrolls smoothly at any speed.
 
 ### Project layout
 
@@ -182,6 +192,7 @@ Remote push on Android needs Firebase credentials (`google-services.json`, uploa
 
 - Piano transcription model: [High-resolution Piano Transcription with Pedals by Regressing Onset and Offset Times](https://github.com/bytedance/piano_transcription) by Qiuqiang Kong, Bochen Li, Xuchen Song, Yuan Wan and Yuxuan Wang (ByteDance). Code: Apache License 2.0. The pretrained weights ([Zenodo 4034264](https://zenodo.org/record/4034264)) are licensed CC BY 4.0. The bundled `assets/models/piano.tflite` is a modified version: the note sub-network was converted to TensorFlow Lite with int8 dynamic-range weights, and the spectrogram front-end moved out of the network into `src/lib/transcription/piano-frontend.ts`.
 - Fast transcription model: [Basic Pitch](https://github.com/spotify/basic-pitch) by Spotify's Audio Intelligence Lab, Apache License 2.0. The bundled `assets/models/basic-pitch.tflite` is the unmodified ICASSP 2022 model.
+- Piano sound: [Salamander Grand Piano V3](https://archive.org/details/SalamanderGrandPianoV3) by Alexander Holm, licensed [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/). The files in `assets/piano/` are a modified subset (one velocity layer, every minor third, mixed to mono, shortened with a fade-out), taken from the [Tone.js](https://github.com/Tonejs/audio) mirror.
 - Built with [Expo](https://expo.dev), [react-native-fast-tflite](https://github.com/mrousavy/react-native-fast-tflite), [react-native-audio-api](https://github.com/software-mansion/react-native-audio-api), Reanimated and Gesture Handler.
 - Fonts: Sora and Inter (SIL Open Font License).
 - The demo song *Sunday Glow* is an original composition made for Earworm.

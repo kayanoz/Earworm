@@ -1,9 +1,26 @@
-import { AudioContext, type GainNode, type OscillatorNode, type PeriodicWave } from 'react-native-audio-api';
+import { Asset } from 'expo-asset';
+import {
+  AudioContext,
+  type AudioBuffer,
+  type AudioBufferSourceNode,
+  type GainNode,
+  type OscillatorNode,
+  type PeriodicWave,
+} from 'react-native-audio-api';
 
 import { midiToHz } from '@/lib/music/notes';
 
+import { PIANO_SAMPLES } from './piano-samples';
+
+interface Sample {
+  midi: number;
+  buffer: AudioBuffer;
+  /** Gain that brings the sample's attack peak to full scale. */
+  norm: number;
+}
+
 interface Voice {
-  osc: OscillatorNode;
+  osc: OscillatorNode | AudioBufferSourceNode;
   gain: GainNode;
   /** AudioContext time after which the voice is silent and can be torn down. */
   end: number;
@@ -31,16 +48,30 @@ function limiterCurve(): Float32Array {
   return curve;
 }
 
+/** Peak of the first half second (the attack), used to level the samples against each other. */
+function attackPeak(buffer: AudioBuffer): number {
+  const data = buffer.getChannelData(0);
+  const n = Math.min(data.length, Math.floor(buffer.sampleRate * 0.5));
+  let peak = 0;
+  for (let i = 0; i < n; i++) {
+    const a = Math.abs(data[i]);
+    if (a > peak) peak = a;
+  }
+  return peak || 1;
+}
+
 /**
- * A lightweight additive "electric grand" used to play back transcriptions,
- * theory examples and tapped keys. Pitch is independent of playback speed,
- * so slowed-down practice stays in tune.
+ * The piano used to play back transcriptions, theory examples and tapped keys: a sampled
+ * concert grand (Salamander), with an additive synth standing in until the samples have loaded.
+ * Pitch is independent of playback speed, so slowed-down practice stays in tune.
  */
 class PianoSynth {
   private ctx: AudioContext | null = null;
   private master: GainNode | null = null;
   private wave: PeriodicWave | null = null;
   private voices = new Set<Voice>();
+  private samples: Sample[] = [];
+  private loading: Promise<void> | null = null;
   private sweepTimer: ReturnType<typeof setTimeout> | null = null;
   volume = 0.9;
 
@@ -62,7 +93,37 @@ class PianoSynth {
     this.wave = ctx.createPeriodicWave(real, imag);
     this.ctx = ctx;
     this.master = master;
+    void this.loadSamples();
     return ctx;
+  }
+
+  /** Decode the grand-piano samples once, in the background; notes use the synth until then. */
+  loadSamples(): Promise<void> {
+    if (this.loading) return this.loading;
+    const ctx = this.ensure();
+    this.loading = (async () => {
+      const loaded: Sample[] = [];
+      for (const s of PIANO_SAMPLES) {
+        try {
+          const asset = await Asset.fromModule(s.module).downloadAsync();
+          const uri = asset.localUri ?? asset.uri;
+          const buffer = await ctx.decodeAudioData(uri);
+          loaded.push({ midi: s.midi, buffer, norm: 1 / attackPeak(buffer) });
+        } catch (e) {
+          console.warn('piano sample failed', s.midi, e);
+        }
+      }
+      // Only switch over with full coverage, so the keyboard never mixes two timbres.
+      if (loaded.length === PIANO_SAMPLES.length) this.samples = loaded;
+    })();
+    return this.loading;
+  }
+
+  private nearestSample(midi: number): Sample | null {
+    if (!this.samples.length) return null;
+    let best = this.samples[0];
+    for (const s of this.samples) if (Math.abs(s.midi - midi) < Math.abs(best.midi - midi)) best = s;
+    return best;
   }
 
   get currentTime(): number {
@@ -96,6 +157,12 @@ class PianoSynth {
     const level = (0.05 + 0.22 * velocity) * (midi < 48 ? 1.15 : 1);
     const end = t0 + Math.max(0.08, duration);
 
+    const sample = this.nearestSample(midi);
+    if (sample) {
+      this.playSample(ctx, sample, midi, t0, end, velocity);
+      return;
+    }
+
     const osc = ctx.createOscillator();
     osc.setPeriodicWave(this.wave);
     osc.frequency.value = freq;
@@ -113,13 +180,40 @@ class PianoSynth {
     // No `onended` handler: each one holds a native subscription, and thousands of them made
     // long sessions crackle and die. Finished voices are swept by time instead (see sweep()).
     this.voices.add({ osc, gain, end: end + 0.5, released: false });
-    // Bound polyphony to keep low-end devices happy.
+    this.limitVoices(ctx.currentTime);
+  }
+
+  private playSample(ctx: AudioContext, sample: Sample, midi: number, t0: number, end: number, velocity: number) {
+    if (!this.master) return;
+    const rate = Math.pow(2, (midi - sample.midi) / 12);
+    const src = ctx.createBufferSource();
+    src.buffer = sample.buffer;
+    src.playbackRate.value = rate;
+    const gain = ctx.createGain();
+    // A gentle curve: soft notes stay audible, loud ones don't swamp the mix.
+    const level = sample.norm * (0.06 + 0.3 * velocity * velocity) * (midi < 48 ? 1.1 : 1);
+    // The damper: hold while the key is down, then a quick, natural release (longer in the bass).
+    const tau = midi < 48 ? 0.12 : midi < 72 ? 0.09 : 0.07;
+    gain.gain.setValueAtTime(level, t0);
+    gain.gain.setTargetAtTime(0, end, tau);
+    src.connect(gain);
+    gain.connect(this.master);
+    src.start(t0);
+    const natural = t0 + sample.buffer.duration / rate;
+    const stop = Math.min(natural, end + tau * 6);
+    src.stop(stop);
+    this.voices.add({ osc: src, gain, end: stop + 0.05, released: false });
+    this.limitVoices(ctx.currentTime);
+  }
+
+  /** Bound polyphony to keep low-end devices happy. */
+  private limitVoices(now: number) {
     let live = 0;
     for (const v of this.voices) if (!v.released) live++;
     if (live > MAX_VOICES) {
       for (const v of this.voices) {
         if (!v.released) {
-          this.release(v, ctx.currentTime);
+          this.release(v, now);
           break;
         }
       }

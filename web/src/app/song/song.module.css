@@ -1,0 +1,366 @@
+.root {
+  height: 100dvh;
+  display: flex;
+  flex-direction: column;
+  background: var(--background);
+  padding-top: env(safe-area-inset-top);
+  padding-left: env(safe-area-inset-left);
+  padding-right: env(safe-area-inset-right);
+  overflow: hidden;
+}
+
+.center {
+  min-height: 100dvh;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  padding: calc(env(safe-area-inset-top) + 20px) 20px calc(env(safe-area-inset-bottom) + 20px);
+  background: var(--background);
+  text-align: center;
+}
+
+.centerInline {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  padding: 20px;
+}
+
+.topBar {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  max-width: 1100px;
+  margin: 0 auto;
+  flex-shrink: 0;
+}
+
+.header {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 8px;
+  min-width: 0;
+}
+
+.headerText {
+  flex: 1;
+  min-width: 0;
+}
+
+.tabs {
+  align-self: center;
+  margin-bottom: 8px;
+}
+
+/* ── Play view ── */
+.play {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.top {
+  padding: 0 16px;
+  width: 100%;
+  max-width: 720px;
+  margin: 0 auto;
+  flex-shrink: 0;
+}
+
+.stage {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  margin-top: 8px;
+  width: 100%;
+}
+
+.rollBox {
+  flex: 1;
+  min-height: 60px;
+  position: relative;
+}
+
+.transport {
+  flex-shrink: 0;
+  background: var(--surface);
+  border-top: 1px solid var(--border);
+  border-top-left-radius: 16px;
+  border-top-right-radius: 16px;
+  padding-top: 4px;
+  padding-bottom: calc(env(safe-area-inset-bottom) + 8px);
+}
+
+.inner {
+  width: 100%;
+  max-width: 720px;
+  margin: 0 auto;
+  padding: 0 16px;
+}
+
+.timeRow {
+  display: flex;
+  flex-direction: row;
+  justify-content: space-between;
+  align-items: center;
+  margin-top: -2px;
+}
+
+.controls {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 8px;
+  margin: 4px 0;
+}
+
+.pills {
+  display: flex;
+  flex-direction: row;
+  gap: 8px;
+  padding: 2px 0;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.pills::-webkit-scrollbar {
+  display: none;
+}
+
+/* Centre the pills when they fit, scroll when they don't. */
+.pills > :first-child {
+  margin-left: auto;
+}
+
+.pills > :last-child {
+  margin-right: auto;
+}
+
+/* ── Theory view ── */
+.theoryScroll {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
+}
+
+.theory {
+  width: 100%;
+  max-width: 720px;
+  margin: 0 auto;
+  padding: 16px 16px calc(env(safe-area-inset-bottom) + 24px);
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.stats {
+  display: flex;
+  flex-direction: row;
+  gap: 8px;
+}
+
+.chart {
+  display: flex;
+  flex-direction: row;
+  gap: 8px;
+  overflow-x: auto;
+  scrollbar-width: none;
+  padding-bottom: 2px;
+}
+
+.chart::-webkit-scrollbar {
+  display: none;
+}
+
+.legend {
+  display: flex;
+  flex-direction: row;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-top: 8px;
+}
+
+.legendItem {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  gap: 6px;
+}
+
+.dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 4px;
+  flex-shrink: 0;
+}
+
+.filters {
+  display: flex;
+  flex-direction: row;
+  gap: 8px;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.filters::-webkit-scrollbar {
+  display: none;
+}
+
+.momentList {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+/* ── Sheets ── */
+.speedGrid,
+.wrap {
+  display: flex;
+  flex-direction: row;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.bullet {
+  display: flex;
+  flex-direction: row;
+  gap: 10px;
+  align-items: flex-start;
+}
+
+.bullet .dot {
+  margin-top: 7px;
+}
+
+.input {
+  width: 100%;
+  height: 50px;
+  border-radius: 12px;
+  border: 1px solid var(--border);
+  background: var(--surfaceAlt);
+  color: var(--text);
+  padding: 0 12px;
+  font-size: 16px;
+  outline: none;
+}
+
+.input:focus {
+  border-color: var(--accent);
+}
+
+.detailBox {
+  width: 100%;
+  max-width: 480px;
+  max-height: 180px;
+  overflow: auto;
+  text-align: left;
+  padding: 12px;
+  border-radius: 12px;
+  background: var(--surfaceAlt);
+  border: 1px solid var(--border);
+  font-family: ui-monospace, Menlo, monospace;
+  font-size: 12px;
+  line-height: 17px;
+  color: var(--textSecondary);
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
+.buttonRow {
+  display: flex;
+  flex-direction: row;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px;
+}
+
+/* ── Wide screens & landscape phones: falling notes on the left, controls in a side column. ── */
+@media (min-width: 1000px) and (min-height: 560px), (orientation: landscape) and (max-height: 540px) and (min-width: 600px) {
+  .topBar {
+    flex-direction: row;
+    align-items: center;
+  }
+
+  .header {
+    flex: 1;
+  }
+
+  .tabs {
+    margin: 0 12px 0 0;
+  }
+
+  .play {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 380px;
+    grid-template-rows: auto minmax(0, 1fr);
+    grid-template-areas:
+      'stage top'
+      'stage transport';
+    column-gap: 16px;
+    padding: 0 16px calc(env(safe-area-inset-bottom) + 12px);
+    max-width: 1500px;
+    width: 100%;
+    margin: 0 auto;
+  }
+
+  .top {
+    grid-area: top;
+    padding: 0;
+    max-width: none;
+  }
+
+  .stage {
+    grid-area: stage;
+    margin-top: 0;
+    border-radius: 16px;
+    overflow: hidden;
+    justify-content: flex-end;
+  }
+
+  .transport {
+    grid-area: transport;
+    align-self: end;
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    padding: 4px 0 12px;
+  }
+
+  .inner {
+    padding: 0 12px;
+  }
+
+  .pills {
+    flex-wrap: wrap;
+    justify-content: center;
+    overflow: visible;
+  }
+
+  .pills > :first-child,
+  .pills > :last-child {
+    margin: 0;
+  }
+}
+
+@media (orientation: landscape) and (max-height: 540px) and (min-width: 600px) {
+  .play {
+    grid-template-columns: minmax(0, 1fr) 320px;
+    padding-bottom: calc(env(safe-area-inset-bottom) + 6px);
+  }
+
+  .header {
+    padding: 0 8px;
+  }
+}
