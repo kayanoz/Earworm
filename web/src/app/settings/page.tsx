@@ -513,7 +513,7 @@ export default function SettingsScreen() {
           <Row
             icon="waveform"
             title="Transcription models"
-            detail="Piano: High-resolution Piano Transcription by ByteDance (Kong et al., weights CC-BY-4.0). Fast: Basic Pitch by Spotify (Apache-2.0). Both run in your browser with LiteRT (TensorFlow Lite)."
+            detail="Piano: High-resolution Piano Transcription by ByteDance (Kong et al.), with robustness-trained weights by Edwards et al. 2024 (CC-BY-4.0). Fast: Basic Pitch by Spotify (Apache-2.0). Both run in your browser with LiteRT (TensorFlow Lite)."
             href="https://github.com/bytedance/piano_transcription"
           />
           <Row

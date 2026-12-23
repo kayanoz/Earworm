@@ -405,7 +405,7 @@ export default function SettingsScreen() {
             <Row
               icon="waveform"
               title="Transcription models"
-              detail="Piano: High-resolution Piano Transcription by ByteDance (Kong et al., weights CC-BY-4.0). Fast: Basic Pitch by Spotify (Apache-2.0). Both run on-device with TensorFlow Lite."
+              detail="Piano: High-resolution Piano Transcription by ByteDance (Kong et al.), with robustness-trained weights by Edwards et al. 2024 (CC-BY-4.0). Fast: Basic Pitch by Spotify (Apache-2.0). Both run on-device with TensorFlow Lite."
               onPress={() => void Linking.openURL('https://github.com/bytedance/piano_transcription')}
             />
             <Row
