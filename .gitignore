@@ -47,3 +47,6 @@ example
 credentials.json
 *.keystore
 !debug.keystore
+
+# Personal notes
+PROMPTS.md
